@@ -4916,7 +4916,7 @@ function bgFish(){const c=$('#bgfish'),x=c.getContext('2d'),fs=[];
   for(const f of fs){f.x+=f.d*f.sp2*.016*f.k;if(f.x>1.15)f.x=-.15;if(f.x<-.15)f.x=1.15;const L=SP[f.sp].cm*Math.min(W,H)/90*f.k*(f.sp==='neon'?1.7:1);
    x.save();x.translate(f.x*W,f.y*H+Math.sin(t+f.ph)*8);x.scale(f.d,1);x.globalAlpha=.4+.6*f.k;fishSide(x,f,L,t);x.restore()}
   bgRaf=requestAnimationFrame(loop)};bgRaf=requestAnimationFrame(loop)}
-function start(s){S=normalize(s);if(S.inf)modoTeste(true);cancelAnimationFrame(bgRaf);
+function start(s){S=normalize(s);if(!S.testeOff)S.inf=true;if(S.inf)modoTeste(true);cancelAnimationFrame(bgRaf);
  for(const t of S.tanks){placeAll(t);t.nivel=t.palu?t.agua:1}
  // o tempo corre igual para todos, também com o jogo fechado (até 12 h reais = 72 dias de jogo)
  const away=Math.min((Date.now()-(S.ts||Date.now()))/1000,12*3600);
@@ -6316,7 +6316,7 @@ function tapeteIcon(c,it){const P=it.p3,R=srand(it.id.length*7+3);c.save();
 {const _ps=plantShape;plantShape=function(c,d,it,...r){if(it&&it.p3&&it.p3.m==='tapete')return tapeteIcon(c,it);return _ps(c,d,it,...r)}}
 
 /* ---------- versão do jogo e cópia na nuvem com confirmação ---------- */
-const VERSAO='Lote 11.1 (20/12/2026)';
+const VERSAO='Lote 11.2 (20/12/2026)';
 function cloudSave(force){if(!CLOUD.db||!S||!S.nome)return;const now=Date.now();if(!force&&now-CLOUD.last<30000)return;CLOUD.last=now;
  try{const p=cloudDoc().set({ts:S.ts||now,nome:S.nome,ver:VERSAO,json:JSON.stringify(S)});if(p&&p.then)p.then(()=>{CLOUD.okAt=Date.now();CLOUD.erro=0},()=>{CLOUD.erro=1});else CLOUD.okAt=now}catch(e){CLOUD.erro=1}}
 // ao abrir uma versão nova, avisa que o jogo foi atualizado e que o progresso continua
@@ -6349,7 +6349,7 @@ function renderConfig(){if(document.querySelector('#mt').textContent!=='Configur
  mb.querySelectorAll('[data-cv]').forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.cv.split(':');vol(k,AUD.state()[k]+(d==='+'?.1:-.1))});
  q('#cfgFx0').onclick=()=>{const f=AUD.state().fx;if(f>0){window._fxAnt=f;vol('fx',0)}else vol('fx',window._fxAnt||.8);renderConfig()};
  mb.querySelectorAll('[data-cfg]').forEach(b=>b.onclick=()=>{const v=b.dataset.cfg;if(v==='radio')return openRadio();AUD.unlock&&AUD.unlock();AUD[v]();setTimeout(renderConfig,80)});
- q('#cfgInf').onclick=()=>{if(S.inf){S.inf=false;S.coins=Math.max(S.coins>=INF_COINS?5000:S.coins,0);toast('Modo teste desligado. Você ficou com '+fmt(S.coins)+' moedas.')}else{modoTeste(true);toast('Modo teste ligado: moedas infinitas e nível liberado.')}hud();save();renderConfig()}}
+ q('#cfgInf').onclick=()=>{if(S.inf){S.inf=false;S.testeOff=true;S.coins=Math.max(S.coins>=INF_COINS?5000:S.coins,0);toast('Modo teste desligado. Você ficou com '+fmt(S.coins)+' moedas.')}else{S.testeOff=false;modoTeste(true);toast('Modo teste ligado: moedas infinitas e nível liberado.')}hud();save();renderConfig()}}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#bCfg'))openConfig()});
 </script>
 </body>
