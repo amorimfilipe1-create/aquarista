@@ -6528,7 +6528,7 @@ function tapeteIcon(c,it){const P=it.p3,R=srand(it.id.length*7+3);c.save();
 {const _ps=plantShape;plantShape=function(c,d,it,...r){if(it&&it.p3&&it.p3.m==='tapete')return tapeteIcon(c,it);return _ps(c,d,it,...r)}}
 
 /* ---------- versão do jogo e cópia na nuvem com confirmação ---------- */
-const VERSAO='Lote 12.3 (20/12/2026)';
+const VERSAO='Lote 12.4 (20/12/2026)';
 function cloudSave(force){if(!CLOUD.db||!S||!S.nome)return;const now=Date.now();if(!force&&now-CLOUD.last<30000)return;CLOUD.last=now;
  try{const p=cloudDoc().set({ts:S.ts||now,nome:S.nome,ver:VERSAO,json:JSON.stringify(S)});if(p&&p.then)p.then(()=>{CLOUD.okAt=Date.now();CLOUD.erro=0},()=>{CLOUD.erro=1});else CLOUD.okAt=now}catch(e){CLOUD.erro=1}}
 // ao abrir uma versão nova, avisa que o jogo foi atualizado e que o progresso continua
@@ -6553,7 +6553,8 @@ function renderConfig(){if(document.querySelector('#mt').textContent!=='Configur
   <p class="mut" style="font-size:12px;margin:6px 0 0">No iPhone, se não ouvir nada, confira o volume do aparelho e a chave de silencioso.</p></div>
  <div class="sec">Jogo</div><div class="box"><div class="par"><span>Modo teste (moedas infinitas e nível 30)</span><b>${S.inf?'ligado':'desligado'}</b></div>
   <button class="btn sm ghost" id="cfgInf" style="margin-top:6px">${S.inf?'Desligar modo teste':'Ligar modo teste'}</button>
-  <div class="par" style="margin-top:8px"><span>Versão do jogo</span><b>${VERSAO}</b></div></div></div>`;
+  <div class="par" style="margin-top:8px"><span>Versão do jogo</span><b>${VERSAO}</b></div>
+  ${ehApp()?'<button class="btn sm" id="cfgUpd" style="margin-top:6px">🔄 Procurar atualização</button><p class="mut" id="cfgUpdT" style="font-size:12px;margin:6px 0 0">O app procura sozinho ao abrir e ao voltar para ele.</p>':''}</div></div>`;
  const q=s=>mb.querySelector(s);
  q('#cfgMus').onclick=()=>{AUD.unlock&&AUD.unlock();if(AUD.state().playing)AUD.stop();else AUD.play(AUD.state().cur);setTimeout(renderConfig,80)};
  const vol=(k,v)=>{v=Math.max(0,Math.min(1,Math.round(v*20)/20));AUD.setVol(k,v);q(k==='mus'?'#cfgM':'#cfgF').value=v;q(k==='mus'?'#cfgMv':'#cfgFv').textContent=pc(v)};
@@ -6561,6 +6562,7 @@ function renderConfig(){if(document.querySelector('#mt').textContent!=='Configur
  mb.querySelectorAll('[data-cv]').forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.cv.split(':');vol(k,AUD.state()[k]+(d==='+'?.1:-.1))});
  q('#cfgFx0').onclick=()=>{const f=AUD.state().fx;if(f>0){window._fxAnt=f;vol('fx',0)}else vol('fx',window._fxAnt||.8);renderConfig()};
  mb.querySelectorAll('[data-cfg]').forEach(b=>b.onclick=()=>{const v=b.dataset.cfg;if(v==='radio')return openRadio();AUD.unlock&&AUD.unlock();AUD[v]();setTimeout(renderConfig,80)});
+ if(q('#cfgUpd'))q('#cfgUpd').onclick=()=>{q('#cfgUpdT').textContent='Procurando…';checarAtualizacao(true).then(v=>{const el=q('#cfgUpdT');if(!el)return;el.textContent=v==='erro'?'Sem internet agora. Tente de novo com conexão.':v?'Nova versão encontrada: '+v+'. Toque em Atualizar no aviso.':'Você já está na versão mais nova ('+VERSAO+').'})};
  q('#cfgInf').onclick=()=>{if(S.inf){S.inf=false;S.testeOff=true;S.coins=Math.max(S.coins>=INF_COINS?5000:S.coins,0);toast('Modo teste desligado. Você ficou com '+fmt(S.coins)+' moedas.')}else{S.testeOff=false;modoTeste(true);toast('Modo teste ligado: moedas infinitas e nível liberado.')}hud();save();renderConfig()}}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#bCfg'))openConfig()});
 
@@ -6861,6 +6863,26 @@ setInterval(()=>{const app=document.getElementById('app');if(app&&!app.hidden)sa
 addEventListener('pagehide',salvarJa);addEventListener('beforeunload',salvarJa);document.addEventListener('freeze',salvarJa);
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 function saveTxt(){if(saveInfo.err)return '⚠️ Problema ao salvar: '+saveInfo.err;if(!saveInfo.ok)return '💾 Salvamento automático ligado (a cada 10 s).';const s=Math.round((Date.now()-saveInfo.ok)/1000);return '💾 Jogo salvo automaticamente há '+(s<2?'1 s':s+' s')+' (a cada 10 s e ao fechar o app).'}
+
+/* ===== atualização do app instalado (PWA) =====
+   o iPhone costuma deixar o app aberto em segundo plano, então ele não recarrega sozinho.
+   Ao abrir, ao voltar para o app e a cada 10 min, compara a versão do site com a instalada e oferece atualizar. */
+function ehApp(){return location.protocol==='https:'&&/github\.io$/.test(location.hostname)}
+let updAviso=0;
+function checarAtualizacao(manual){if(!ehApp())return Promise.resolve(null);
+ return fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(r=>r.text()).then(h=>{const m=h.match(new RegExp("const VER"+"SAO='([^']+)'"));const v=m&&m[1];if(v&&v!==VERSAO){mostrarAtualizacao(v);return v}return null}).catch(()=>manual?'erro':null)}
+function mostrarAtualizacao(v){let b=document.getElementById('updBar');if(!b){b=document.createElement('div');b.id='updBar';
+  b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top) + 8px);z-index:9999;background:#0f3d47;color:#fff;border:1px solid #4fd1c5;border-radius:14px;padding:10px 12px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px #0008;font:600 13px system-ui;width:min(92vw,420px);box-sizing:border-box';
+  document.body.appendChild(b)}
+ b.innerHTML='<span style="flex:1;min-width:0;line-height:1.3">🆕 Nova versão disponível<br><small style="font-weight:400;opacity:.8">'+v+'</small></span><button class="btn sm" id="updGo" style="flex:none;white-space:nowrap;width:auto">Atualizar</button><button class="btn sm ghost" id="updX" style="flex:none;white-space:nowrap;width:auto">Depois</button>';
+ b.querySelector('#updX').onclick=()=>b.remove();
+ b.querySelector('#updGo').onclick=()=>atualizarAgora()}
+async function atualizarAgora(){try{save()}catch(e){}
+ try{const rs=await navigator.serviceWorker.getRegistrations();for(const r of rs){try{await r.update()}catch(e){}}}catch(e){}
+ try{const ks=await caches.keys();await Promise.all(ks.map(k=>caches.delete(k)))}catch(e){}
+ location.replace(location.pathname+'?u='+Date.now())}
+if(ehApp()){setTimeout(()=>checarAtualizacao(),4000);setInterval(()=>{if(!document.hidden)checarAtualizacao()},600000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>checarAtualizacao(),1500)})}
 </script>
 </body>
 </html>
