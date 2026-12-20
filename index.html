@@ -5052,11 +5052,14 @@ let bgRaf=0;
 function boot(data){$('#loading').hidden=true;
  if(!window.THREE){$('#loading').hidden=false;$('#loading').textContent='Não foi possível carregar o motor 3D. Verifique a conexão e recarregue.';return}
  $('#login').hidden=false;
- const saved=(data&&data.S)?normalize(data.S):load();
+ let saved=(data&&data.S)?normalize(data.S):load();
  if(saved&&saved.nome){$('#contBox').hidden=false;$('#newBox').hidden=true;$('#contBtn').textContent='Continuar como '+saved.nome}
  $('#contBtn').onclick=()=>start(saved);
+ // cópia do IndexedDB: se for mais nova (o iOS pode perder a última escrita do localStorage), usa ela
+ if(typeof idbGet==='function'&&!(data&&data.S))idbGet().then(c=>{if(!c||!c.nome||!c.tanks||!$('#app').hidden)return;if(saved&&saved.nome&&(saved.ts||0)>=(c.ts||0))return;saved=normalize(c);
+  $('#contBox').hidden=false;$('#newBox').hidden=true;$('#contBtn').textContent='Continuar como '+saved.nome});
  $('#newBtn').onclick=()=>{$('#contBox').hidden=true;$('#newBox').hidden=false;$('#pname').focus()};
- $('#loginForm').onsubmit=e=>{e.preventDefault();const n=$('#pname').value.trim();if(n){const f=fresh(n,$('#tname').value.trim());if($('#infChk').checked)f.inf=true;start(f)}};
+ $('#loginForm').onsubmit=e=>{e.preventDefault();const n=$('#pname').value.trim();if(n){if(saved&&saved.nome){if(!confirm('Começar do zero vai substituir o jogo de '+saved.nome+' (todos os aquários, terrários e animais). Tem certeza?'))return;try{localStorage.setItem(KEY+'.antigo',JSON.stringify(saved))}catch(er){}}const f=fresh(n,$('#tname').value.trim());if($('#infChk').checked)f.inf=true;start(f)}};
  // cópia na nuvem: se for mais nova que a deste aparelho, oferece continuar por ela
  cloudLoad().then(c=>{if(!c||!c.nome||!$('#app').hidden)return;const loc=load();if(loc&&loc.nome&&(loc.ts||0)>=(c.ts||0))return;const cs=normalize(c);
   $('#contBox').hidden=false;$('#newBox').hidden=true;$('#contBtn').textContent='Continuar como '+cs.nome;$('#contBtn').onclick=()=>start(cs);$('#cloudNote').hidden=false;$('#cloudNote').textContent='Progresso recuperado da nuvem ('+new Date(cs.ts||Date.now()).toLocaleString('pt-BR')+').'});
@@ -6525,7 +6528,7 @@ function tapeteIcon(c,it){const P=it.p3,R=srand(it.id.length*7+3);c.save();
 {const _ps=plantShape;plantShape=function(c,d,it,...r){if(it&&it.p3&&it.p3.m==='tapete')return tapeteIcon(c,it);return _ps(c,d,it,...r)}}
 
 /* ---------- versão do jogo e cópia na nuvem com confirmação ---------- */
-const VERSAO='Lote 12.2 (20/12/2026)';
+const VERSAO='Lote 12.3 (20/12/2026)';
 function cloudSave(force){if(!CLOUD.db||!S||!S.nome)return;const now=Date.now();if(!force&&now-CLOUD.last<30000)return;CLOUD.last=now;
  try{const p=cloudDoc().set({ts:S.ts||now,nome:S.nome,ver:VERSAO,json:JSON.stringify(S)});if(p&&p.then)p.then(()=>{CLOUD.okAt=Date.now();CLOUD.erro=0},()=>{CLOUD.erro=1});else CLOUD.okAt=now}catch(e){CLOUD.erro=1}}
 // ao abrir uma versão nova, avisa que o jogo foi atualizado e que o progresso continua
@@ -6713,7 +6716,7 @@ function vivosDe(t){const peixes=t.bio==='cobra'?0:t.fish.length,rept=t.bio==='c
  return{peixes,rept,terra,pops,form,total:peixes+rept+terra}}
 function mortesDe(t,ms){const L=S.mortesLog||[],ag=Date.now();return L.filter(m=>(!t||m.tq===t.id)&&(!ms||ag-m.ts<=ms)).length}
 const CAUSA_N={fome:'fome',saude:'saúde fraca',doenca:'doença',velhice:'velhice',predacao:'foi caçado'};
-function ctlHtml(){const t=tank(),A=luzAtual(t),m=t.luzMan,F=luzFase(t),V=vivosDe(t),DIA=24*3600*1000;let h='<div class="mlist ctl" style="max-width:640px">';h+=problemasHtml();
+function ctlHtml(){const t=tank(),A=luzAtual(t),m=t.luzMan,F=luzFase(t),V=vivosDe(t),DIA=24*3600*1000;let h='<div class="mlist ctl" style="max-width:640px">';h+=`<div class="hint" style="margin-bottom:6px">${saveTxt()}</div>`;h+=problemasHtml();
  // iluminação
  h+=`<div class="sec">💡 Iluminação ${temLuz(t)?'':'<span class="mut">(sem luminária)</span>'}</div><div class="box">
  <div class="seg" style="display:flex;margin-bottom:6px"><button data-ctl="auto" class="${m?'':'on'}" style="flex:1">Automático</button><button data-ctl="man" class="${m?'on':''}" style="flex:1">Manual</button></div>
@@ -6834,6 +6837,30 @@ function problemasHtml(){const linhas=[];S.tanks.forEach((t,i)=>{for(const e of 
   let al=[];try{al=(alerts(t)||[]).filter(a=>a.lv==='bad'||a.lv==='warn')}catch(e){}for(const a of al.slice(0,3))linhas.push(`<div class="box al ${a.lv}" style="font-size:13px"><b>${esc(t.nome)}</b>: ${a.txt}</div>`)});
  return`<div class="sec">⚠ Problemas e superlotação (todos os habitats)</div>`+(linhas.length?linhas.join(''):'<div class="box"><span class="mut">Tudo certo: nenhuma superlotação e nenhum problema agora.</span></div>')}
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-exc]');if(!b)return;e.stopPropagation();const[i,k]=b.dataset.exc.split('|'),t=S.tanks[+i];if(!t)return;toast(venderExcesso(t,k));save();hud();if(ctlAtual())document.querySelector('#mb').innerHTML=ctlHtml()},true);
+
+/* ===== Lote 12.3: salvamento à prova de perda =====
+   antes o jogo só salvava em ações do jogador e ao esconder a página: nascimentos, crescimento, mortes
+   e tudo o que a simulação fazia sozinha podia se perder se o iPhone fechasse o app de repente.
+   Agora: salva sozinho a cada 10 s, ao fechar/trocar de app, guarda uma cópia de segurança e uma cópia
+   no IndexedDB (mais durável no iOS); ao abrir, usa sempre a cópia mais nova. */
+const SAVE_BAK=KEY+'.bak';const saveInfo={ok:0,err:'',bak:0};
+const IDB={db:null,p:null};
+function idbAbre(){if(IDB.p)return IDB.p;IDB.p=new Promise(r=>{try{const q=indexedDB.open('aquarista',1);q.onupgradeneeded=()=>q.result.createObjectStore('save');q.onsuccess=()=>{IDB.db=q.result;r(q.result)};q.onerror=()=>r(null)}catch(e){r(null)}});return IDB.p}
+function idbPut(js){idbAbre().then(db=>{if(!db)return;try{db.transaction('save','readwrite').objectStore('save').put(js,'S')}catch(e){}})}
+function idbGet(){return idbAbre().then(db=>new Promise(r=>{if(!db)return r(null);try{const q=db.transaction('save').objectStore('save').get('S');q.onsuccess=()=>{try{r(q.result?JSON.parse(q.result):null)}catch(e){r(null)}};q.onerror=()=>r(null)}catch(e){r(null)}}))}
+function compactarSave(s){if(s.mortesLog&&s.mortesLog.length>200)s.mortesLog=s.mortesLog.slice(-200);if(s.auto&&s.auto.log&&s.auto.log.length>30)s.auto.log=s.auto.log.slice(-30);if(s.mkt&&s.mkt.hist&&s.mkt.hist.length>60)s.mkt.hist=s.mkt.hist.slice(-60)}
+save=function(){if(typeof S==='undefined'||!S||!S.nome)return;S.ts=Date.now();compactarSave(S);let js;try{js=JSON.stringify(S)}catch(e){saveInfo.err='não consegui montar o save';return}
+ try{const old=localStorage.getItem(KEY);localStorage.setItem(KEY,js);saveInfo.ok=Date.now();saveInfo.err='';
+  if(old&&old!==js&&Date.now()-saveInfo.bak>60000){try{localStorage.setItem(SAVE_BAK,old);saveInfo.bak=Date.now()}catch(e){}}}
+ catch(e){try{localStorage.removeItem(SAVE_BAK);localStorage.setItem(KEY,js);saveInfo.ok=Date.now();saveInfo.err=''}catch(e2){saveInfo.err='sem espaço no aparelho (cópia guardada no IndexedDB)'}}
+ idbPut(js)};
+load=function(){const ler=k=>{try{const s=localStorage.getItem(k);return s?JSON.parse(s):null}catch(e){return null}};
+ let a=ler(KEY);const b=ler(SAVE_BAK);if(!(a&&a.nome&&a.tanks))a=(b&&b.nome&&b.tanks)?b:null;return a?normalize(a):null};
+function salvarJa(){try{save()}catch(e){}}
+setInterval(()=>{const app=document.getElementById('app');if(app&&!app.hidden)salvarJa()},10000);
+addEventListener('pagehide',salvarJa);addEventListener('beforeunload',salvarJa);document.addEventListener('freeze',salvarJa);
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+function saveTxt(){if(saveInfo.err)return '⚠️ Problema ao salvar: '+saveInfo.err;if(!saveInfo.ok)return '💾 Salvamento automático ligado (a cada 10 s).';const s=Math.round((Date.now()-saveInfo.ok)/1000);return '💾 Jogo salvo automaticamente há '+(s<2?'1 s':s+' s')+' (a cada 10 s e ao fechar o app).'}
 </script>
 </body>
 </html>
