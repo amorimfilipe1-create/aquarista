@@ -77,6 +77,12 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--cy);heig
 .dock button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 10px;border-radius:14px;min-width:60px;min-height:52px;font-size:12px;font-weight:600}
 .dock button svg{width:22px;height:22px}
 .dock button.main{background:var(--acc);color:#2a0c00}
+.dock button{position:relative}.dock .badge{position:absolute;top:2px;right:6px}
+#coach{position:absolute;left:50%;transform:translateX(-50%);top:calc(64px + var(--st,0px));z-index:40;max-width:min(520px,calc(100% - 20px));background:var(--panel,#0c3440);border:1px solid var(--cy,#5fd8e4);border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);font-size:14px}
+#coach ol{margin:6px 0 8px 18px;padding:0}#coach li{margin:3px 0}
+.tabs3{display:flex;gap:6px;flex:none}.tabs3{min-width:0;overflow-x:auto}.tabs3 button{flex:none;display:flex;align-items:center;gap:3px;padding:8px 8px;border-radius:12px;white-space:nowrap;background:var(--panel2,#12404c);font-weight:700;font-size:12.5px}.tabs3 button.on{background:var(--cy,#5fd8e4);color:#04202a}
+.ftools{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto}.ftools button:disabled{opacity:.4}.ftools button{flex:1 0 auto;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 10px;border-radius:12px;background:var(--panel2,#12404c);font-size:12px;font-weight:700;min-width:58px}.ftools button b{font-size:20px;line-height:1}.ftools button.on{outline:2px solid var(--cy,#5fd8e4);background:#0f5664}
+.pchips{display:flex;gap:6px;overflow-x:auto;margin-top:6px}.pchips button{flex:none;padding:6px 10px;border-radius:999px;background:#5a3a12;color:#ffd8a0;font-size:12px;font-weight:700}
 .dock button.on{background:var(--panel2);color:var(--cy)}
 .toast{position:absolute;left:50%;top:calc(110px + var(--st));transform:translateX(-50%);background:rgba(6,35,44,.95);border:1px solid var(--cy);border-radius:14px;padding:10px 16px;font-size:14px;pointer-events:none;transition:opacity .4s;width:max-content;max-width:min(92%,460px);text-align:center;z-index:4}
 /* painel lateral / inferior */
@@ -212,6 +218,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--cy);heig
  <nav class="dock" id="dock">
   <button class="main" id="dFeed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="8" r="1.5"/><circle cx="14" cy="6" r="1.5"/><circle cx="11" cy="12" r="1.5"/><circle cx="17" cy="11" r="1.5"/><path d="M4 20c4-3 12-3 16 0"/></svg>Alimentar</button>
   <button id="dCare"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/></svg>Cuidados</button>
+  <button id="dMontar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4l6 6-9 9H5v-6z"/><path d="M12 6l6 6"/><path d="M3 21h18"/></svg>Montar<span class="badge" id="badgeM" hidden>0</span></button>
   <button id="dArm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M9 11v2M15 11v2"/></svg>Armário</button>
   <button id="dNet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="9" cy="9" rx="6" ry="4"/><path d="M3 9c1 6 11 6 12 0M14 12l7 9"/></svg>Rede</button>
   <button id="dInv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>Inventário</button>
@@ -1226,7 +1233,10 @@ Motor.Rng=Rng;Motor.Cam=Cam;Motor.noise=noise;Motor.ground=ground;Motor.DT=DT;Mo
 root.Motor=Motor;if(typeof module!=='undefined'&&module.exports)module.exports=Motor;
 })(typeof window!=='undefined'?window:globalThis);
 </script>
-<script>// Estado do jogo e simulação (água, saúde, doenças, reprodução, economia)
+<script>// Lote 12: tarefas do jogador (fome, sujeira, filtro, troca de água, poda, quebras, reprodução) seguem o DIA REAL:
+// 1 dia real = 144 dias de jogo, então um ritmo que era 'por hora de jogo' passa a ser 'por hora real'.
+const CARE_DIV=144;
+// Estado do jogo e simulação (água, saúde, doenças, reprodução, economia)
 const KEY='aquarista.v1';
 let S=null;            // estado salvo
 // motor do aquário (motor.js): nado, cardume, corrente, ração, bolhas e plantas — igual ao do Unity
@@ -1279,12 +1289,12 @@ function normalize(s){s.v=3;s.inv.med=s.inv.med||{};if(s.inv.racao==null)s.inv.r
  s.inv.deco=s.inv.deco.map(d=>typeof d==='string'?{it:d,s:1,seed:Math.floor(Math.random()*1e5)}:d);
  for(const t of s.tanks){if(!t.subH)t.subH=newHeights(t);if(t.subStock==null)t.subStock=3;if(t.filt==null)t.filt=0;if(t.stress==null)t.stress=0;
   if(t.eq.ar){if(!t.eq.bomba)t.eq.bomba='b_ar';delete t.eq.ar}for(const k in t.eq)if(OLDID[t.eq[k]])t.eq[k]=OLDID[t.eq[k]];
-  for(const k of['sacos','repro','perigo'])if(!t[k])t[k]=[];if(t.limpando==null){t.limpando=false;t.limpaFim=0}if(t.luzQuebrada==null)t.luzQuebrada=false;if(!t.luzFalha)t.luzFalha=s.min+rnd(7,10)*1440;
+  for(const k of['sacos','repro','perigo'])if(!t[k])t[k]=[];if(t.limpando==null){t.limpando=false;t.limpaFim=0}if(t.luzQuebrada==null)t.luzQuebrada=false;if(!t.luzFalha)t.luzFalha=s.min+rnd(20,40)*1440*CARE_DIV;
   for(const d of t.deco){if(d.rot==null)d.rot=Math.random()*6.28;if(d.s==null)d.s=1}
   if(!t.tapete)t.tapete={};
   for(const d of t.deco.filter(d=>ITEM[d.it]&&ITEM[d.it].tipo==='carpet')){t.deco.splice(t.deco.indexOf(d),1);carpetSeed(t,d.it,d.x*t.w,d.z*t.d)}
   for(const f of t.fish)if(f.doenca===undefined)f.doenca=null;
-  if(t.aquecQuebrado==null)t.aquecQuebrado=false;if(!t.aquecFalha)t.aquecFalha=s.min+rnd(10,15)*1440;if(t.bio==='cobra'&&!t.ovos)t.ovos=[]}
+  if(t.aquecQuebrado==null)t.aquecQuebrado=false;if(!t.aquecFalha)t.aquecFalha=s.min+rnd(20,40)*1440*CARE_DIV;if(t.bio==='cobra'&&!t.ovos)t.ovos=[]}
  for(const e of s.exp)if(e.plan==='super')e.plan='raro';
  return s}
 function spawn(f,t){const sp=SP[f.sp];f.x=rnd(.1,.9)*t.w;f.z=rnd(.15,.85)*t.d;f.y=zoneY(sp,t,f.x,f.z);f.tx=f.x;f.ty=f.y;f.tz=f.z;f.hx=f.hy=f.hz=0} // o motor escolhe o destino
@@ -1365,23 +1375,23 @@ function setProg(k,v){for(const id of S.mis.list)if(misOf(id).k===k)S.mis.prog[i
 
 /* ---------- simulação ---------- */
 function sim(dt,offline){
- const gm=dt*GMIN,h=gm/60;S.min+=gm;
+ const gm=dt*GMIN,h=gm/60,hc=h/CARE_DIV;S.min+=gm;
  for(const t of S.tanks){
   // termostato/aquecedor quebra de tempos em tempos (10 a 15 dias de jogo)
-  if(!t.aquecFalha)t.aquecFalha=S.min+rnd(10,15)*1440;
+  if(!t.aquecFalha)t.aquecFalha=S.min+rnd(20,40)*1440*CARE_DIV;
   if(!t.aquecQuebrado&&S.min>=t.aquecFalha&&eqOf(t,SLOT_AQ(t))){t.aquecQuebrado=true;if(!offline)onToast('O termostato de '+t.nome+' quebrou. Abra os avisos para consertar.')}
-  if(t.bio==='cobra'){simCobra(t,h,gm,offline);continue}
+  if(t.bio==='cobra'){simCobra(t,h,gm,offline,hc);continue}
   const w=t.w_,load=bioload(t),bio=filterEff(t);
   // licença poética: aquário já nasce ciclado. O filtro suja com o tempo e perde eficiência.
   // o filtro enche de sujeira em uns 2 dias de jogo (mais rápido com muitos peixes)
-  if(!t.limpando)t.filt=clamp(t.filt+h/48*(.7+.6*Math.min(1.5,load/capacity(t))),0,1);
+  if(!t.limpando)t.filt=clamp(t.filt+hc/110*(.7+.6*Math.min(1.5,load/capacity(t))),0,1);
   // cocô dos peixes e restos de ração vão para o fundo e viram amônia
-  t.lixo+=load*.003*h;
+  t.lixo+=load*.0016*hc;
   // a luz queima de tempos em tempos (7 a 10 dias de jogo)
-  if(!t.luzFalha)t.luzFalha=S.min+rnd(7,10)*1440;
+  if(!t.rtF){t.rtF=1;t.luzFalha=S.min+rnd(20,40)*1440*CARE_DIV;t.aquecFalha=S.min+rnd(20,40)*1440*CARE_DIV}if(!t.luzFalha)t.luzFalha=S.min+rnd(20,40)*1440*CARE_DIV;
   if(!t.luzQuebrada&&S.min>=t.luzFalha&&eqOf(t,'luz')){t.luzQuebrada=true;if(!offline)onToast('A luz do aquário queimou. Abra os avisos para consertar.')}
-  w.nh3+=(load*.0016+t.lixo*.02)*h*(60/t.L);t.lixo=Math.max(0,t.lixo-.02*h);
-  if(t.ultTpa==null)t.ultTpa=S.min;const dias=(S.min-t.ultTpa)/1440;w.no3+=dias>1?.15*h:0; // água velha acumula mais
+  w.nh3+=(load*.0016+t.lixo*.02)*hc*(60/t.L);t.lixo=Math.max(0,t.lixo-.02*hc);
+  if(t.ultTpa==null)t.ultTpa=S.min;const dias=(S.min-t.ultTpa)/1440/CARE_DIV;w.no3+=dias>3?.15*hc:0; // dias reais sem troca de água // água velha acumula mais
   const k=bio*.6*h;
   const c1=Math.min(w.nh3,w.nh3*k+.02*k);w.nh3-=c1;w.no2+=c1;
   const c2=Math.min(w.no2,w.no2*k*.9+.02*k);w.no2-=c2;w.no3+=c2*2.7;
@@ -1399,29 +1409,29 @@ function sim(dt,offline){
   if(w.nh3<.25&&t.fish.length)t.okH+=h;else t.okH=0;if(t.okH>=24){prog('clean',1);t.okH=0}
   const lot=load/capacity(t);
   for(let i=t.fish.length-1;i>=0;i--){const f=t.fish[i],sp=SP[f.sp];
-   f.idade+=gm/1440*(f.premium>0?1.15:1);if(f.premium>0)f.premium-=h;f.fome=clamp(f.fome+h*3.5,0,100);
+   f.idade+=gm/1440*(f.premium>0?1.15:1);if(f.premium>0)f.premium-=h;f.fome=clamp(f.fome+hc*2.5,0,100); // por hora real: fome a cada ~1 dia
    let dmg=0;
    if(w.nh3>.25)dmg+=(w.nh3-.25)*12;
    if(w.no2>.5)dmg+=(w.no2-.5)*8;
    if(w.no3>40)dmg+=(w.no3-40)*.08*(sp.id==='disco'?3:1);
    if(w.temp<sp.temp[0]-1||w.temp>sp.temp[1]+1)dmg+=2;
    if(w.ph<sp.ph[0]-.3||w.ph>sp.ph[1]+.3)dmg+=1.5;
-   if(f.fome>80)dmg+=(f.fome-80)*.15;
+   let dmgC=f.fome>80?(f.fome-80)*.05:0; // fome conta em horas reais
    if(lot>1.2)dmg+=(lot-1.2)*4;
    if(sp.needCave&&!t.deco.some(d=>ITEM[d.it].cave))dmg+=.5;
    if(sp.cardume&&t.fish.filter(o=>o.sp===f.sp).length<Math.ceil(sp.cardume/2))dmg+=.6;
    // doenças: causa → chance de pegar
    if(!f.doenca){let p=0,qual=null;
-    const ic=(t.stress*.004+(w.temp<sp.temp[0]?.004:0))*h;if(ic>0){p=ic;qual='ictio'}
-    if(w.no3>40||f.saude<50){const pf=.002*h;if(pf>p){p=pf;qual='fungo'}}
-    if(w.nh3>.3||w.no2>.6){const pp=.004*h;if(pp>p){p=pp;qual='podridao'}}
-    for(const o of t.fish)if(o.doenca&&o!==f){const pc=DISEASES[o.doenca.id].contagio*h;if(pc>p){p=pc;qual=o.doenca.id}}
+    const ic=(t.stress*.004+(w.temp<sp.temp[0]?.004:0))*hc;if(ic>0){p=ic;qual='ictio'}
+    if(w.no3>40||f.saude<50){const pf=.002*hc;if(pf>p){p=pf;qual='fungo'}}
+    if(w.nh3>.3||w.no2>.6){const pp=.004*hc;if(pp>p){p=pp;qual='podridao'}}
+    for(const o of t.fish)if(o.doenca&&o!==f){const pc=DISEASES[o.doenca.id].contagio*hc;if(pc>p){p=pc;qual=o.doenca.id}}
     if(qual&&Math.random()<p){f.doenca={id:qual,trat:0,dias:0};if(!offline)onToast(nomeF(f)+' está com '+DISEASES[qual].n+'. Veja a ficha.')}}
-   else{const ds=DISEASES[f.doenca.id];f.doenca.dias+=gm/1440;
-    if(f.doenca.trat>0){f.doenca.trat=Math.max(0,f.doenca.trat-gm/1440*f.doenca.forca);dmg+=ds.dano*.2;
+   else{const ds=DISEASES[f.doenca.id];f.doenca.dias+=gm/1440/CARE_DIV; // doença corre em dias reais
+    if(f.doenca.trat>0){f.doenca.trat=Math.max(0,f.doenca.trat-gm/1440/CARE_DIV*f.doenca.forca);dmgC+=ds.dano*.2;
      if(f.doenca.trat<=0){f.doenca=null;prog('cura',1);addXP(20);if(!offline)onToast(nomeF(f)+' está curado.')}}
-    else dmg+=ds.dano}
-   f.saude=clamp(f.saude+(dmg>0?-dmg:2.5)*h,offline?15:0,100);
+    else dmgC+=ds.dano}
+   f.saude=clamp(f.saude+(dmg>0?-dmg*h:dmgC>0?0:2.5*h)-dmgC*hc,offline?15:0,100);
    if(f.saude<=0){t.fish.splice(i,1);t.lixo+=3;if(typeof morreu==='function')morreu(t,f,f.doenca?'doenca':'saude',offline);else if(!offline)onToast(nomeF(f)+' morreu. Confira a água e as doenças.');continue}
    if(sp.pred&&growth(f)>.9&&Math.random()<.01*h){const pr=t.fish.findIndex(o=>sp.pred.includes(o.sp));if(pr>=0){const v=t.fish[pr];t.fish.splice(pr,1);if(!offline)onToast(nomeF(f)+' comeu um '+SP[v.sp].nome+'. Acarás adultos são predadores.')}}
   }
@@ -1431,17 +1441,17 @@ function sim(dt,offline){
    const pai=t.fish.find(m=>m.sp===f.sp&&m.sexo==='M'&&m.idade>=sp.mat&&m.saude>60&&!m.doenca);if(!pai)continue;
    if(w.temp<sp.temp[0]||w.temp>sp.temp[1]||w.ph<sp.ph[0]||w.ph>sp.ph[1])continue;
    if(sp.needCave&&!t.deco.some(d=>ITEM[d.it].cave))continue;
-   if(Math.random()<sp.bp*h){const n=sp.crust?Math.ceil(rnd(4,10)):sp.repro.startsWith('Vivíparo')?Math.ceil(rnd(2,5)):Math.ceil(rnd(1,3)),novos=[];
+   if(Math.random()<sp.bp*hc){const n=sp.crust?Math.ceil(rnd(4,10)):sp.repro.startsWith('Vivíparo')?Math.ceil(rnd(2,5)):Math.ceil(rnd(1,3)),novos=[];
     for(let j=0;j<n;j++){let mo=Math.random()<.5?f.morph:pai.morph;if(sp.morphs.length&&Math.random()<.04)mo=Math.min(sp.morphs.length-1,mo+1);
      const b=makeFish(sp.id,{idade:0,morph:mo});b.x=f.x+rnd(-2,2);b.y=f.y;b.z=f.z;b.tx=b.x;b.ty=b.y;b.tz=b.z;b.filhote=1;t.fish.push(b);novos.push(b.id)}
     S.stats.bebes=(S.stats.bebes||0)+n;prog('baby',1);addXP(15);
     // os adultos comem os filhotes se o jogador não pescar a tempo (camarão não come filhote)
     const comem=!sp.crust&&t.fish.some(o=>!SP[o.sp].crust&&o.idade>=SP[o.sp].mat*.6);
-    if(comem){const m=sp.repro.startsWith('Vivíparo')?10:6;t.perigo.push({ids:novos,sp:sp.id,fim:Date.now()+m*MINR});if(!offline)onToast(`Nasceram ${n} filhote(s) de ${sp.nome}! Pesque com a rede em ${m} min ou eles serão comidos.`)}
+    if(comem){const m=sp.repro.startsWith('Vivíparo')?12:8;t.perigo.push({ids:novos,sp:sp.id,fim:Date.now()+m*60*MINR});if(!offline)onToast(`Nasceram ${n} filhote(s) de ${sp.nome}! Pesque com a rede nas próximas ${m} horas ou eles serão comidos.`)}
     else if(!offline)onToast(`Nasceram ${n} filhote(s) de ${sp.nome}!`);break}}
 
  }
- for(const t of S.tanks)for(const r of t.repro)for(const f of [...r.casal,...r.filhotes]){f.idade+=gm/1440;f.fome=clamp(f.fome+h*1.5,0,60)}
+ for(const t of S.tanks)for(const r of t.repro)for(const f of [...r.casal,...r.filhotes]){f.idade+=gm/1440;f.fome=clamp(f.fome+hc*1.5,0,60)}
  mktTick(h,offline);
  for(const e of S.exp){if(e.rest>0)e.rest=Math.max(0,e.rest-dt);captTick(e,offline)}
  setProg('count',tank().fish.length);
@@ -1457,7 +1467,7 @@ function alerts(t){if(t.bio==='cobra')return alertsCobra(t);const a=[],w=t.w_,n=
  else if(t.filt>.6)a.push({lv:t.filt>.85?'bad':'warn',txt:'Filtro sujo ('+Math.round(t.filt*100)+'%): abra o armário e limpe.',act:'filtro',bt:'Limpar filtro ('+custo.filtro(t)+')'});
  if(t.luzQuebrada)a.push({lv:'bad',txt:'A luz queimou: as plantas não crescem.',act:'luz',bt:'Consertar ('+custo.reparo(eqOf(t,'luz'))+')'});
  if(t.aquecQuebrado)a.push({lv:'bad',txt:'O termostato quebrou: a água esfria até a temperatura do quarto.',act:'aquec',bt:'Consertar ('+custo.reparo(eqOf(t,'aquec'))+')'});
- if(t.ultTpa!=null&&S.min-t.ultTpa>1440)a.push({lv:S.min-t.ultTpa>2880?'bad':'warn',txt:'A água não é trocada há '+Math.floor((S.min-t.ultTpa)/1440)+' dia(s).',act:'tpa',bt:'Trocar água'});
+ {const dr=t.ultTpa==null?0:(S.min-t.ultTpa)/1440/CARE_DIV;if(dr>=3)a.push({lv:dr>=5?'bad':'warn',txt:'A água não é trocada há '+Math.floor(dr)+' dias (troque a cada 3 dias).',act:'tpa',bt:'Trocar água'})}
  if((S.inv.racao||0)+(S.inv.racaoP||0)<=5)a.push({lv:(S.inv.racao||0)+(S.inv.racaoP||0)?'warn':'bad',txt:'Ração acabando: '+((S.inv.racao||0)+(S.inv.racaoP||0))+' porções.',act:'shop:cuidados',bt:'Comprar'});
  for(const u of faltaUpgrade(t))a.push({lv:'warn',txt:u.txt+': faça upgrade.',act:'shop:equip',bt:'Upgrade'});
  for(const p of t.perigo){const n=p.ids.filter(id=>t.fish.some(f=>f.id===id)).length;if(n)a.push({lv:'bad',txt:n+' filhote(s) de '+SP[p.sp].nome+' em perigo: pesque em '+durMs(p.fim-Date.now())+'.',act:'rede',bt:'Pegar a rede'})}
@@ -1489,7 +1499,7 @@ function actVac(t){const c=custo.vac(t);if(!pagar(c))return'A sifonagem custa '+
 function actFilter(t){if(t.limpando)return'O filtro já está em limpeza: pronto em '+durMs(t.limpaFim-Date.now())+'.';
  if(!eqOf(t,'filtro'))return'Este aquário não tem filtro.';const c=custo.filtro(t);if(!pagar(c))return'A limpeza do filtro custa '+c+' moedas (mídias e esponjas).';t.limpando=true;t.limpaFim=Date.now()+5*MINR;addXP(2);return'Filtro desligado e mídias em lavagem (5 min, '+c+' moedas). Pode cuidar de outras coisas enquanto isso.'}
 function actLuz(t){if(!t.luzQuebrada)return'A luz está funcionando.';const l=eqOf(t,'luz'),c=custo.reparo(l);if(S.coins<c)return'O conserto custa '+c+' moedas.';
- S.coins-=c;t.luzQuebrada=false;t.luzFalha=S.min+rnd(7,10)*1440;prog('luz',1);addXP(8);return'Luz consertada por '+c+' moedas.'}
+ S.coins-=c;t.luzQuebrada=false;t.luzFalha=S.min+rnd(20,40)*1440*CARE_DIV;prog('luz',1);addXP(8);return'Luz consertada por '+c+' moedas.'}
 function actMedir(t){const te=eqOf(t,'teste');if(!te)return'Sem kit de teste. Compre em Equipamentos.';const c=custo.medir(t);if(!pagar(c))return'Os reagentes custam '+c+' moedas.';const w=t.w_,m={min:S.min};for(const k of te.mede)if(k!=='o2')m[k]=w[k];
  const xp=!t.medido||S.min-t.medido.min>120;t.medido=m;if(xp){prog('medir',1);addXP(3)}return'Parâmetros medidos com '+te.nome+'.'}
 function actQuim(t,id){const it=ITEM[id],w=t.w_;if(!(S.inv.med[id]>0))return'Sem '+it.nome+' no estoque.';S.inv.med[id]--;
@@ -1609,41 +1619,40 @@ const custo={tpa:t=>Math.round(4+t.L*.06),vac:t=>Math.round(3+t.L*.02),filtro:t=
 function pagar(v){if(S.coins<v)return false;S.coins-=v;if(typeof window!=='undefined')window.NPAG=(window.NPAG||0)+1;return true}
 const SLOT_AQ=t=>t.bio==='cobra'?'aquecT':'aquec';
 function actAquec(t){if(!t.aquecQuebrado)return'O termostato está funcionando.';const it=eqOf(t,SLOT_AQ(t)),c=custo.reparo(it);if(!pagar(c))return'O conserto do termostato custa '+c+' moedas.';
- t.aquecQuebrado=false;t.aquecFalha=S.min+rnd(10,15)*1440;prog('luz',1);addXP(8);return'Termostato consertado por '+c+' moedas.'}
+ t.aquecQuebrado=false;t.aquecFalha=S.min+rnd(20,40)*1440*CARE_DIV;prog('luz',1);addXP(8);return'Termostato consertado por '+c+' moedas.'}
 
 /* ---------- serpentário ---------- */
 const RATO_N={p:'camundongo pequeno',m:'rato médio',g:'rato grande'};
 const ratoDe=f=>{const sp=SP[f.sp],g=growth(f);return g<.5?'p':g<.8&&sp.come==='g'?'m':sp.come};
 const temItem=(t,k)=>t.deco.some(d=>ITEM[d.it]&&ITEM[d.it][k]);
 function umidAlvo(t){let u=(ITEM[t.sub]&&ITEM[t.sub].umid)||50;for(const d of t.deco){const it=ITEM[d.it];if(it&&it.umid)u+=it.umid}return Math.min(95,u)}
-function simCobra(t,h,gm,offline){const w=t.w_,hc=t.aquecQuebrado?null:eqOf(t,'aquecT'),uvb=(eqOf(t,'luzT')||{}).tier===2;
+function simCobra(t,h,gm,offline,hcR){hcR=hcR??h/CARE_DIV;const w=t.w_,hc=t.aquecQuebrado?null:eqOf(t,'aquecT'),uvb=(eqOf(t,'luzT')||{}).tier===2;
  if(w.umid==null)w.umid=50;
  const alvo=hc?(hc.cap>=t.w?30:24+6*hc.cap/t.w)+(hc.tier===1?Math.sin(S.min/90)*1.5:0):21;w.temp+=(alvo-w.temp)*.1*h;
  w.umid+=(umidAlvo(t)-w.umid)*.08*h;
  const toca=temItem(t,'toca'),galho=temItem(t,'galho'),agua=temItem(t,'bebe');
  for(let i=t.fish.length-1;i>=0;i--){const f=t.fish[i],sp=SP[f.sp];if(!sp)continue;
-  f.idade+=gm/1440;f.fome=clamp(f.fome+h*.55*(growth(f)<.5?1.3:1),0,100);
+  f.idade+=gm/1440;f.fome=clamp(f.fome+hcR*.55*(growth(f)<.5?1.3:1),0,100);
   let dmg=0;
-  if(f.fome>85)dmg+=(f.fome-85)*.08;
+  const dmgC=(f.fome>85?(f.fome-85)*.08:0)+(t.lixo>4?(t.lixo-4)*.4:0);
   if(w.temp<sp.temp[0]-1)dmg+=(sp.temp[0]-1-w.temp)*.5;
   if(w.umid<sp.umid[0]-10||w.umid>sp.umid[1]+12)dmg+=.4;
   if(sp.arbor?!galho:!toca)dmg+=.4;
   if(!agua)dmg+=.6;
-  if(t.lixo>4)dmg+=(t.lixo-4)*.4;
   if(t.w<sp.minT*growth(f))dmg+=.6;
   if(sp.solo&&t.fish.length>1)dmg+=.3;
-  f.saude=clamp(f.saude+(dmg>0?-dmg:2*(uvb?1.3:1))*h,offline?15:0,100);
+  f.saude=clamp(f.saude+(dmg>0?-dmg*h:dmgC>0?0:2*(uvb?1.3:1)*h)-dmgC*hcR,offline?15:0,100);
   if(f.saude<=0){t.fish.splice(i,1);if(!offline)onToast(nomeF(f)+' morreu. Veja temperatura, umidade, toca, água e comida.');continue}
   // cobras que comem cobras (rei e falsa-coral) atacam as menores
   if(sp.solo&&growth(f)>.6&&Math.random()<.004*h){const v=t.fish.find(o=>o!==f&&SP[o.sp].cm*growth(o)<sp.cm*growth(f)*.8);if(v){t.fish.splice(t.fish.indexOf(v),1);if(!offline)onToast(nomeF(f)+' comeu '+nomeF(v)+'. Cobras-rei e falsas-corais vivem sozinhas.')}}}
  // reprodução: casal adulto, saudável, alimentado, com toca e calor
  for(const f of t.fish){const sp=SP[f.sp];if(!sp||f.sexo!=='F'||f.idade<sp.mat||f.saude<70||f.fome>55||(f.cool&&f.cool>S.min)||!sp.bp)continue;
   const m=t.fish.find(o=>o.sp===f.sp&&o.sexo==='M'&&o.idade>=sp.mat&&o.saude>60);if(!m||!(sp.arbor?galho:toca)||w.temp<sp.temp[0])continue;
-  if(Math.random()<sp.bp*h){const n=Math.round(rnd(sp.ninhada[0],sp.ninhada[1]));f.cool=S.min+25*1440;
+  if(Math.random()<sp.bp*hcR){const n=Math.round(rnd(sp.ninhada[0],sp.ninhada[1]));f.cool=S.min+25*1440*CARE_DIV;
    const min={comum:20,medio:40,raro:90,super:180}[sp.rar];
    t.ovos.push({sp:sp.id,n,mm:[f.morph,m.morph],viv:!sp.ovip,fim:Date.now()+min*MINR,x:f.x,z:f.z});
    if(!offline)onToast(sp.ovip?`${nomeF(f)} botou ${n} ovos! Eclodem em ${min} min.`:`${nomeF(f)} está prenhe: ${n} filhotes em ${min} min.`);addXP(15);break}}
- t.lixo=Math.max(0,t.lixo+.01*h)}
+ t.lixo=Math.max(0,t.lixo+.01*hcR)}
 function chocar(t,now){for(let i=t.ovos.length-1;i>=0;i--){const o=t.ovos[i];if(now<o.fim)continue;t.ovos.splice(i,1);const sp=SP[o.sp];if(!sp)continue;
  for(let j=0;j<o.n;j++){let mo=o.mm[Math.random()<.5?0:1];if(sp.morphs.length&&Math.random()<.05)mo=Math.min(sp.morphs.length-1,mo+1);const b=makeFish(sp.id,{idade:0,morph:mo});b.filhote=1;S.inv.ani.push(b)}
  S.stats.bebes=(S.stats.bebes||0)+o.n;prog('baby',1);prog('reproducao',1);addXP(20);
@@ -1817,7 +1826,7 @@ function podeEntrar(t,f){const sp=SP[f.sp];if(sp.bio!=='cobra')return'Peixes nã
  return''}
 function avisoTam(t,sp){const a=[];if(t.w<sp.minT)a.push('adulto precisa de '+sp.minT+' cm de largura');if(sp.minH&&t.h<sp.minH)a.push('precisa de '+sp.minH+' cm de altura (terrário vertical)');return a.length?' Atenção: '+a.join(' e ')+'.':''}
 function soltarNoTerr(t,f){const m=podeEntrar(t,f);if(m)return m;f.x=t.w*rnd(.2,.8);f.z=t.d*rnd(.3,.7);delete f.prazo;t.fish.push(f);prog('soltar',1);addXP(10);
- if(t.proxOvo==null&&adultos(t).length===2)t.proxOvo=S.min+15*1440;return''}
+ if(t.proxOvo==null&&adultos(t).length===2)t.proxOvo=S.min+15*1440*CARE_DIV;return''}
 {const _acl=aclimatar;aclimatar=function(t,idx){const fs=idx.map(i=>S.inv.ani[i]).filter(Boolean);if(!fs.length)return'Nada para aclimatar.';const sp=SP[fs[0].sp];
  if(sp.bio!=='cobra'&&t.bio!=='cobra')return _acl(t,idx);if(sp.bio!==t.bio)return sp.bio==='cobra'?'Répteis vão para um terrário.':'Peixes não vão para o terrário.';
  let ok=0,msg='';for(const f of fs){const m=soltarNoTerr(t,f);if(m){msg=m;break}S.inv.ani.splice(S.inv.ani.indexOf(f),1);ok++}
@@ -1832,7 +1841,7 @@ function soltarNoTerr(t,f){const m=podeEntrar(t,f);if(m)return m;f.x=t.w*rnd(.2,
 const COMIDA_N={p:'camundongo pequeno',m:'rato médio',g:'rato grande',ins:'porção de grilos',verd:'porção de verduras'};
 function comidaDe(f){const sp=SP[f.sp];if(!isRept(sp))return ratoDe(f);if(sp.come==='verd')return'verd';if(sp.come==='oni')return(S.inv.ratos.ins||0)>0||!(S.inv.ratos.verd>0)?'ins':'verd';return'ins'}
 // fome: sobe ~50 por dia de jogo → come 1 vez por dia; aguenta até 2 dias, depois começa a perder saúde
-const FOME_H=2.1,FOME_COME=25,FOME_DANO=97;
+const FOME_H=.5,FOME_COME=25,FOME_DANO=97; // por hora real: cobra come mais ou menos 1 vez por semana
 
 /* ---------- simulação do terrário (substitui a do lote 4) ---------- */
 const temGalho=t=>temItem(t,'galho'),temToca=t=>temItem(t,'toca');
@@ -1842,7 +1851,7 @@ function chuvaAgenda(t,gm,offline){if(!eqOf(t,'chuvaT')||!t.chuvaProg)return;con
  for(const hh of CHUVA_H[t.chuvaProg]||[]){const k=Math.floor((a-hh)/24),k2=Math.floor((b-hh)/24);if(k2>k){if(offline)t.molhado=1;else{t.chuvaAte=Date.now()+60000;onToast('Começou a chuva programada em '+t.nome+'.')}}}}
 function actChuva(t){if(!eqOf(t,'chuvaT'))return'Instale o sistema de chuva (Loja › Terrário › Chuva).';if(Date.now()<(t.chuvaAte||0))return'Já está chovendo.';t.chuvaAte=Date.now()+60000;addXP(1);return'Chuva ligada por 1 minuto.'}
 const chovendo=t=>Date.now()<(t.chuvaAte||0);
-function simCobra(t,h,gm,offline){const w=t.w_,hc=t.aquecQuebrado?null:eqOf(t,'aquecT'),uvb=(eqOf(t,'luzT')||{}).tier===2;
+function simCobra(t,h,gm,offline){const hR=h/CARE_DIV,w=t.w_,hc=t.aquecQuebrado?null:eqOf(t,'aquecT'),uvb=(eqOf(t,'luzT')||{}).tier===2;
  if(w.umid==null)w.umid=50;
  chuvaAgenda(t,gm,offline);
  if(chovendo(t)){t.molhado=1;w.umid+=(96-w.umid)*Math.min(1,.6*h)}else t.molhado=Math.max(0,(t.molhado||0)-h/3);
@@ -1850,36 +1859,36 @@ function simCobra(t,h,gm,offline){const w=t.w_,hc=t.aquecQuebrado?null:eqOf(t,'a
  w.umid+=(umidAlvo(t)-w.umid)*.08*h;
  const toca=temToca(t),galho=temGalho(t),agua=temItem(t,'bebe');
  for(let i=t.fish.length-1;i>=0;i--){const f=t.fish[i],sp=SP[f.sp];if(!sp)continue;
-  f.idade+=gm/1440;f.fome=clamp(f.fome+h*FOME_H*(growth(f)<.5?1.15:1),0,100);
+  f.idade+=gm/1440;f.fome=clamp(f.fome+hR*FOME_H*(growth(f)<.5?1.15:1),0,100);
   // filhote não retirado em 1 dia: os adultos comem
   if(f.prazo&&S.min>=f.prazo){t.fish.splice(i,1);onToast('Os adultos comeram o filhote de '+sp.nome+' em '+t.nome+'. Retire os filhotes em até 1 dia.');continue}
   if(f.prazo)continue;
   let dmg=0;
-  if(f.fome>=FOME_DANO)dmg+=1.2;
+  let dmgC=f.fome>=FOME_DANO?1.2:0; // fome e sujeira contam em horas reais
   if(w.temp<sp.temp[0]-1)dmg+=(sp.temp[0]-1-w.temp)*.5;
   if(w.umid<sp.umid[0]-10||w.umid>sp.umid[1]+12)dmg+=.4;
   if(sp.arbor?!galho:!(toca||(sp.gp>.5&&galho)))dmg+=.4;
   if(!agua)dmg+=.6;
   if(sp.uvb&&!uvb)dmg+=.3;
   if(sp.minH&&t.h<sp.minH*growth(f))dmg+=.4;
-  if(t.lixo>4)dmg+=(t.lixo-4)*.4;
+  if(t.lixo>4)dmgC+=(t.lixo-4)*.4;
   if(t.w<sp.minT*growth(f))dmg+=.6;
-  f.saude=clamp(f.saude+(dmg>0?-dmg:2*(uvb?1.3:1))*h,offline?15:0,100);
+  f.saude=clamp(f.saude+(dmg>0?-dmg*h:dmgC>0?0:2*(uvb?1.3:1)*h)-dmgC*hR,offline?15:0,100);
   if(f.saude<=0){t.fish.splice(i,1);if(typeof morreu==='function')morreu(t,f,f.doenca?'doenca':'saude',offline);else if(!offline)onToast(nomeF(f)+' morreu. Veja temperatura, umidade, abrigo, água e comida.');continue}}
- // reprodução: um casal adulto, saudável e alimentado bota 1 ovo a cada 15 dias de jogo
+ // reprodução: um casal adulto, saudável e alimentado bota 1 ovo a cada 15 dias reais
  const a=adultos(t);
  if(a.length===2&&a[0].sp===a[1].sp&&a[0].sexo!==a[1].sexo){const sp=SP[a[0].sp],fe=a.find(f=>f.sexo==='F'),ma=a.find(f=>f.sexo==='M');
   const ok=fe.idade>=sp.mat&&ma.idade>=sp.mat&&fe.saude>=60&&ma.saude>=50&&fe.fome<FOME_DANO&&w.temp>=sp.temp[0]-1&&(sp.arbor?galho:toca||galho);
-  if(t.proxOvo==null)t.proxOvo=S.min+15*1440;
-  if(!ok){if(S.min>=t.proxOvo)t.proxOvo=S.min+1440}
-  else if(S.min>=t.proxOvo){t.proxOvo=S.min+15*1440;const dias=(sp.incub||[3,1])[0],viv=!sp.ovip;
+  if(t.proxOvo==null)t.proxOvo=S.min+15*1440*CARE_DIV;
+  if(!ok){if(S.min>=t.proxOvo)t.proxOvo=S.min+1440*CARE_DIV}
+  else if(S.min>=t.proxOvo){t.proxOvo=S.min+15*1440*CARE_DIV;const dias=(sp.incub||[3,1])[0],viv=!sp.ovip;
    t.ovos.push({sp:sp.id,n:1,mm:[fe.morph,ma.morph],viv,ini:S.min,fimMin:S.min+dias*1440,x:fe.x,z:fe.z});addXP(15);
    if(!offline)onToast(viv?`${nomeF(fe)} está prenhe em ${t.nome}: 1 filhote em ${dias} dias.`:`${nomeF(fe)} botou um ovo em ${t.nome}! Eclode em ${dias} dias${sp.ovip?' (ou mais rápido na chocadeira)':''}.`)}}
  else t.proxOvo=null;
  // ovos no terrário eclodem
- for(let i=t.ovos.length-1;i>=0;i--){const o=t.ovos[i];if(S.min<o.fimMin)continue;t.ovos.splice(i,1);const b=bebeDe(o);b.x=clamp(o.x||t.w*.3,4,t.w-4);b.z=clamp(o.z||t.d*.5,4,t.d-4);b.prazo=S.min+1440;t.fish.push(b);
+ for(let i=t.ovos.length-1;i>=0;i--){const o=t.ovos[i];if(S.min<o.fimMin)continue;t.ovos.splice(i,1);const b=bebeDe(o);b.x=clamp(o.x||t.w*.3,4,t.w-4);b.z=clamp(o.z||t.d*.5,4,t.d-4);b.prazo=S.min+1440*CARE_DIV;t.fish.push(b);
   onToast(`Nasceu um filhote de ${SP[o.sp].nome} em ${t.nome}! Você tem 1 dia para retirá-lo (vender, levar à chocadeira ou a outro terrário) antes que os adultos o comam.`)}
- t.lixo=Math.max(0,t.lixo+.01*h)}
+ t.lixo=Math.max(0,t.lixo+.01*hR)}
 function bebeDe(o){const sp=SP[o.sp];let mo=o.mm[Math.random()<.5?0:1];if(sp.morphs.length&&Math.random()<.05)mo=Math.min(sp.morphs.length-1,mo+1);
  const b=makeFish(sp.id,{idade:0,morph:mo});b.filhote=1;b.fome=10;S.stats.bebes=(S.stats.bebes||0)+1;prog('baby',1);prog('reproducao',1);addXP(20);return b}
 function chocar(){} // os ovos agora seguem o tempo de jogo (simCobra e chocTick)
@@ -2062,7 +2071,8 @@ const PFOME_H=1.4,PFOME_COME=30,PFOME_DANO=97;
 function umidAlvoP(t){return clamp(62+(t.eq.nebul&&t.nebulOn?(ITEM.nebul.umid):0)+(t.eq.cascP?6:0)+Math.min(8,t.deco.filter(d=>ITEM[d.it]&&ITEM[d.it].terra).length*1.2)+(t.borrifo>S.min?10:0),40,98)}
 function presaDisp(t,lista){for(const k of lista){if(k==='resto'){if(t.det>.5)return k}else if(k==='peixe'){if(t.fish.some(f=>SP[f.sp].cm<=6))return k}else if((t.pop[k]||0)>=1)return k}return null}
 function comer(t,a,k){if(k==='resto')t.det=Math.max(0,t.det-.4);else if(k==='peixe'){const i=t.fish.findIndex(f=>SP[f.sp].cm<=6);if(i>=0){t.fish.splice(i,1);a.comeuPeixe=1}}else t.pop[k]=Math.max(0,t.pop[k]-1);a.fome=Math.max(0,a.fome-PFOME_COME);a.comeu=k;a.comeuEm=S.min}
-function simPalu(t,h,offline){if(!t.terra)return;const plantasT=t.deco.filter(d=>ITEM[d.it]&&ITEM[d.it].terra).reduce((s,d)=>s+(d.g==null?.6:d.g),0),area=t.w*t.d/1000;
+function simPalu(t,hG,offline){if(!t.terra)return;const h=hG/CARE_DIV; // ecologia e fome em horas reais; idade em horas de jogo
+const plantasT=t.deco.filter(d=>ITEM[d.it]&&ITEM[d.it].terra).reduce((s,d)=>s+(d.g==null?.6:d.g),0),area=t.w*t.d/1000;
  t.umid+=(umidAlvoP(t)-t.umid)*Math.min(1,.15*h);
  const P=t.pop,cap=k=>({grilo:14,isopode:20,colembolo:60,mosca:40,formiga:40}[k]*area*(1+plantasT*.15));
  // detritos: fezes, folhas velhas e restos de comida
@@ -2077,7 +2087,7 @@ function simPalu(t,h,offline){if(!t.terra)return;const plantasT=t.deco.filter(d=
  if(t.det>12)t.lixo=Math.min(10,(t.lixo||0)+h*.02);
  // animais
  const hora=(S.min/60)%24,noite=hora<7||hora>=21;
- for(let i=t.terra.length-1;i>=0;i--){const a=t.terra[i],sp=SP[a.sp];a.idade+=h/24;
+ for(let i=t.terra.length-1;i>=0;i--){const a=t.terra[i],sp=SP[a.sp];a.idade+=hG/24;
   if(a.prazo&&S.min>=a.prazo){a.prazo=0} // filhote já cresceu o bastante
   a.fome=Math.min(100,(a.fome||0)+h*PFOME_H*(sp.tipo==='dragao'?1.3:1));
   const ativo=sp.noturno?noite:!noite;
@@ -2089,9 +2099,9 @@ function simPalu(t,h,offline){if(!t.terra)return;const plantasT=t.deco.filter(d=
  // reprodução: casal adulto, bem alimentado e com umidade alta
  for(const sp of terraDe(t)){if(sp.pop||!sp.ovo)continue;const ad=t.terra.filter(a=>a.sp===sp.id&&a.idade>=sp.mat&&a.saude>60&&a.fome<70);
   if((!sp.ovo.partenogenese&&!ad.some(a=>a.sexo==='M'))||!ad.some(a=>a.sexo==='F')){continue}
-  const fe=ad.find(a=>a.sexo==='F');if(fe.proxOvo==null)fe.proxOvo=S.min+15*1440;
+  const fe=ad.find(a=>a.sexo==='F');if(fe.proxOvo==null)fe.proxOvo=S.min+15*1440*CARE_DIV;
   const ok=t.umid>=(sp.umid||75)-5&&(!sp.ovo.bromelia||t.deco.some(d=>d.it==='pl_bromelia'||(ITEM[d.it]&&ITEM[d.it].ninhoSapo)))&&(!sp.ovo.req||t.deco.some(d=>d.it===sp.ovo.req))&&t.terra.filter(a=>a.sp===sp.id).length<(sp.maxN||4)+2;
-  if(S.min>=fe.proxOvo){fe.proxOvo=S.min+15*1440;if(!ok){if(!offline)onToast(sp.nome+' não pôs ovos em '+t.nome+(sp.ovo.bromelia?': precisa de bromélia-tanque':sp.ovo.req?': precisa de '+ITEM[sp.ovo.req].nome.toLowerCase():'')+' e umidade acima de '+((sp.umid||75)-5)+'%.');continue}
+  if(S.min>=fe.proxOvo){fe.proxOvo=S.min+15*1440*CARE_DIV;if(!ok){if(!offline)onToast(sp.nome+' não pôs ovos em '+t.nome+(sp.ovo.bromelia?': precisa de bromélia-tanque':sp.ovo.req?': precisa de '+ITEM[sp.ovo.req].nome.toLowerCase():'')+' e umidade acima de '+((sp.umid||75)-5)+'%.');continue}
    const fase=sp.tipo==='escorpiao'?'filhotes nascendo vivos (sobem nas costas da mãe)':sp.ovo.req?'ovos no ninho (os pais revezam para chocar)':sp.ovo.partenogenese?'ovos (a fêmea põe sem macho: partenogênese)':sp.tipo==='louva'?'uma ooteca (casulo de espuma com ovos) presa num galho':sp.ovo.direto?'filhotes na barriga da mãe':sp.ovo.bromelia?'ovos na bromélia (os girinos crescem na água dela)':sp.ovo.folhaSobreAgua?'ovos numa folha sobre o lago (os girinos caem na água)':'ovos enterrados na terra';
    t.ninhos.push({sp:sp.id,fim:S.min+sp.ovo.dias*1440,n:sp.ovo.n||(sp.tipo==='caranguejo'?3:sp.tipo==='dragao'?2:2),fase});if(!offline)onToast(sp.nome+' em '+t.nome+': '+fase+'. Nascem em '+sp.ovo.dias+' dias.')}}
  for(let i=t.ninhos.length-1;i>=0;i--){const n=t.ninhos[i];if(S.min<n.fim)continue;t.ninhos.splice(i,1);
@@ -2109,7 +2119,7 @@ function comprarTerra(t,id){const sp=SP[id];if(!isPalu(t))return'Selecione um pa
  if(sp.pop){soltarPop(t,id,sp.qtd||10);return(sp.qtd||10)+' '+sp.nome.split(' (')[0].toLowerCase()+' soltos em '+t.nome+'.'}
  const a=makeTerra(id,{idade:ad?sp.mat*1.05:sp.mat*rnd(.15,.25)});t.terra.push(a);return sp.nome+' ('+(a.sexo==='M'?'♂':'♀')+(ad?', adulto':', filhote')+') foi solto em '+t.nome+'.'+(ad?' Ele já procura um esconderijo.':' Fica adulto em '+sp.mat+' dias de jogo.')}
 function venderTerra(t,a){const i=t.terra.indexOf(a);if(i<0)return'';t.terra.splice(i,1);const sp=SP[a.sp],v=Math.max(5,Math.round(sp.preco*.6*(a.idade>=sp.mat?1:.4)*(.4+.6*a.saude/100)));S.coins+=v;S.stats.vendas=(S.stats.vendas||0)+1;prog('sell',1);addXP(6);return nomeT(a)+' vendido por '+fmt(v)+' moedas.'}
-function borrifar(t){t.borrifo=S.min+60;t.umid=Math.min(98,t.umid+6);return'Borrifou o paludário: umidade sobe por 1 hora.'}
+function borrifar(t){t.borrifo=S.min+60*CARE_DIV;t.umid=Math.min(98,t.umid+6);return'Borrifou o paludário: umidade sobe por 1 hora.'}
 function alimentarTerra(t){const precisa=t.terra.filter(a=>a.fome>=PFOME_COME);let m=0,g=0;for(const a of t.terra){const c=SP[a.sp].come||[];if(c.includes('mosca'))m++;if(c.includes('grilo'))g++}
  const cm=m?Math.max(10,m*6):0,cg=g?Math.max(5,g*3):0;if(!cm&&!cg)return'Nenhum animal de terra para alimentar. Os peixes comem com o botão Alimentar.';
  const preco=Math.round(cm*.3+cg*.8);if(!pagar(preco))return'Moedas insuficientes.';soltarPop(t,'mosca',cm);soltarPop(t,'grilo',cg);addXP(2);
@@ -2212,10 +2222,14 @@ const nivelDe=sp=>sp.nivel!=null?sp.nivel:sp.pred?3:2;
 const TOXICO={dendro:1};
 
 /* ---------- expectativa de vida ---------- */
-function vidaDe(sp){if(sp.vida)return sp.vida;if(sp.bio==='cobra')return(sp.mat||200)*14;if(sp.bio==='terra')return(sp.mat||40)*12;
+// Lote 12: expectativa de vida em DIAS REAIS (como no mundo real). Texto '5–8 anos' vira dias; a idade do animal
+// corre no relógio do jogo, então a comparação usa idadeReal(a) = idade/CARE_DIV.
+function vidaTxt(v){const n=String(v).match(/[\d.,]+/g);if(!n)return 0;const x=n.map(z=>+z.replace(',','.')),m=(x[0]+(x[1]||x[0]))/2;return /mes/.test(v)?m*30:/semana/.test(v)?m*7:/dia/.test(v)?m:m*365}
+const idadeReal=a=>(a.idade||0)/CARE_DIV;
+function vidaDe(sp){if(typeof sp.vida==='string'){const d=vidaTxt(sp.vida);if(d>0)return d}else if(sp.vida)return sp.vida;if(sp.bio==='cobra')return(sp.mat||200)*14;if(sp.bio==='terra')return(sp.mat||40)*12;
  const tp=sp.tipo||'';if(/camar|carama|cara/.test(tp))return(sp.mat||30)*8;return Math.max(300,(sp.mat||30)*10)}
 const vidaK=a=>{if(a.vidaK==null)a.vidaK=.85+((a.seed||7)%1000)/1000*.3;return a.vidaK}; // cada indivíduo vive um pouco mais ou menos
-const idoso=a=>{const sp=SP[a.sp];return a.idade>=vidaDe(sp)*vidaK(a)*.85};
+const idoso=a=>{const sp=SP[a.sp];return idadeReal(a)>=vidaDe(sp)*vidaK(a)*.85};
 
 /* ---------- plantas: árvores frutíferas em vaso, bonsai, flutuantes e de lago ---------- */
 const PL_ECO=[
@@ -2328,7 +2342,7 @@ function simColonia(t,h,off){const c=t.col,fd=temFormig(t);if(!c)return;c.idade+
  // comida estocada estraga devagar e vira lixo
  for(const k in c.desp){const p=c.desp[k]*.002*h;c.desp[k]-=p;c.lixo+=p}
  // rainha: põe ovos se houver comida; berçário tem limite
- const rq=c.rainha;if(rq){rq.idade+=h/24;if(rq.idade>vidaDe(SP.camponotus)){c.rainha=null;if(!off)onToast('A rainha das formigas de '+t.nome+' morreu de velhice. Sem rainha a colônia vai diminuindo.')}
+ const rq=c.rainha;if(rq){rq.idade+=h/24;if(rq.idade/CARE_DIV>vidaDe(SP.camponotus)){c.rainha=null;if(!off)onToast('A rainha das formigas de '+t.nome+' morreu de velhice. Sem rainha a colônia vai diminuindo.')}
   else if(c.fome<50){const lim=Math.min(60,10+c.oper*.8);if(c.ovos+c.larvas+c.pupas<lim)c.ovos+=h*.12*(despTot(c)>1?1:.3)}}
  // desenvolvimento: ovo 4 dias → larva 8 dias (come carne) → pupa 6 dias → operária
  const o2l=c.ovos*h/96,l2p=c.larvas*h/192*(c.desp.carne>.05?1:.2),p2o=c.pupas*h/144;c.ovos-=o2l;c.larvas+=o2l-l2p;c.pupas+=l2p-p2o;c.oper+=p2o;
@@ -2367,7 +2381,7 @@ function simRestos(t,h){t.restos=t.restos||[];const P=t.pop;
 /* ---------- velhice ---------- */
 function simVelhice(t,h,off){const lista=t.terra?[t.fish,t.terra]:[t.fish];
  for(const L of lista)for(let i=L.length-1;i>=0;i--){const a=L[i],sp=SP[a.sp];if(!sp||sp.pop)continue;const v=vidaDe(sp)*vidaK(a);
-  if(a.idade<v)continue;if(off){a.saude=Math.max(15,a.saude-h*1.5);continue}
+  if(idadeReal(a)<v)continue;if(off){a.saude=Math.max(15,a.saude-h*1.5);continue}
   a.saude-=h*3;a.velho=1;if(a.saude<=0){L.splice(i,1);if(L===t.fish&&!isPalu(t))t.lixo=(t.lixo||0)+2;morreu(t,a,'velhice',off)}}}
 
 /* ---------- doença dos animais de terra (fungo, ácaros): mata se não tratar ---------- */
@@ -2385,7 +2399,7 @@ function tratarTerra(t){const s=t.terra.filter(a=>a.doencaT&&!(a.doencaT.trat>0)
 
 /* ---------- integração ---------- */
 {const _s=sim;sim=function(dt,off){_s(dt,off);const h=dt*GMIN/60;
- for(const t of S.tanks){simVelhice(t,h,off);if(!isPalu(t))continue;simPlantasEco(t,h);simRestos(t,h);simColonia(t,h,off);simDoencaTerra(t,h,off)}}}
+ for(const t of S.tanks){simVelhice(t,h,off);if(!isPalu(t))continue;simPlantasEco(t,h);simRestos(t,h);simColonia(t,h,off);simDoencaTerra(t,h/CARE_DIV,off)}}}
 {const _n=normalize;normalize=function(s){_n(s);for(const t of s.tanks)if(t.palu){t.restos=t.restos||[];t.frutas=t.frutas||[];if(t.sementes==null)t.sementes=0;t.pop.barata=t.pop.barata||0}return s}}
 {const _a=alerts;alerts=function(t){const a=_a(t);if(!isPalu(t))return a;
  const d=t.terra.filter(x=>x.doencaT&&!(x.doencaT.trat>0));if(d.length)a.push({lv:'bad',txt:d.map(x=>nomeQ(x)+': '+DOEN_T[x.doencaT.id].n).join(', ')+'. Sem tratamento eles morrem.',act:'tratarT',bt:'Tratar'});
@@ -2522,7 +2536,9 @@ function init(cv){canvas=cv;
  buildRoom();
  selSprite=new T.Sprite(new T.SpriteMaterial({map:tex(iconCanvas('▼','#ff7a52')),depthTest:false}));selSprite.visible=false;selSprite.renderOrder=10;scene.add(selSprite);
  new ResizeObserver(resize).observe(cv);resize()}
-function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(tk)camM.config(tk,cam.aspect,cam.fov)}
+let insetPx=0;function inset(px){insetPx=Math.max(0,px||0);aplicaInset()}
+function aplicaInset(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;if(insetPx>0)cam.setViewOffset(w,h,0,Math.round(insetPx/2),w,h);else cam.clearViewOffset();cam.updateProjectionMatrix()}
+function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;aplicaInset();if(tk)camM.config(tk,cam.aspect,cam.fov)}
 // gestos: 1 dedo gira em volta do aquário, 2 dedos aproximam (pinça) e movem a vista, roda do mouse dá zoom
 function pinchState(){const a=[...ptrs.values()];return{d:Math.max(1,Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)),cx:(a[0].x+a[1].x)/2,cy:(a[0].y+a[1].y)/2}}
 function bindGestures(cv){cv.style.touchAction='none';
@@ -3106,7 +3122,7 @@ function ecoStep(t,dt,time){if(!G.root)return;
  for(const f of t.frutas||[]){if(G.ecoF.has(f))continue;const m=new T.Mesh(new T.SphereGeometry(.6,10,8),std({color:new T.Color(f.cor||'#c00').convertSRGBToLinear().multiplyScalar(f.dias>3?.5:1),roughness:.4}));m.position.set(f.x-t.w/2,BASE+1.4+soloAt(t,f.x,f.z)+.5,t.d/2-f.z);m.castShadow=true;G.root.add(m);G.ecoF.set(f,m)}}
 
 /* ---------- aquário ---------- */
-function clearTank(){endTpa(false);G.crit=null;G.ecoR=null;G.ecoF=null;G.ecoC=null;G.rainha=null;G.fog=null;G.fall=null;G.chocG=null;G.chocItems=null;G.nbFish=null;G.nbObjs=null;snkM.clear();G.prey=[];G.heatSig='';G.eggSig='';G.carp=null;G.crumb=null;G.crumbL=[];G.bags=null;G.rep=null;G.net=null;G.netAnim=null;G.dirt=null;G.dirtN=-1;G.equip=null;G.eqSig='';if(G.root){scene.remove(G.root);G.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}fishM.clear();decoM.clear();for(const s of sickS.values())scene.remove(s);sickS.clear();selBox=null}
+function clearTank(){endTpa(false);G.brR=null;G.marcas=null;G.crit=null;G.ecoR=null;G.ecoF=null;G.ecoC=null;G.rainha=null;G.fog=null;G.fall=null;G.chocG=null;G.chocItems=null;G.nbFish=null;G.nbObjs=null;snkM.clear();G.prey=[];G.heatSig='';G.eggSig='';G.carp=null;G.crumb=null;G.crumbL=[];G.bags=null;G.rep=null;G.net=null;G.netAnim=null;G.dirt=null;G.dirtN=-1;G.equip=null;G.eqSig='';if(G.root){scene.remove(G.root);G.root.traverse(o=>{if(o.geometry)o.geometry.dispose()})}fishM.clear();decoM.clear();for(const s of sickS.values())scene.remove(s);sickS.clear();selBox=null}
 function setTank(t){clearTank();tk=t;BASE=t.bio==='cobra'?baseDe(t):75;const root=G.root=new T.Group();scene.add(root);if(t.bio==='cobra'){setTerr(t);return}
  const{w,d,h}=t;placeRoom(t);neighbors(t,root);
  // móvel
@@ -3188,7 +3204,11 @@ function fishGeos(shape){if(geoCache[shape])return geoCache[shape];const s=SHAPE
  body.computeVertexNormals();
  const fin=new T.PlaneGeometry(FSPAN,FSPAN,18,1);fin.translate(FX0+FSPAN/2,0,0);
  return geoCache[shape]={body,fin}}
-function fishMat(f){const t=tex(fishCanvas(f));const m=new T.MeshStandardMaterial({map:t,alphaTest:.45,side:T.DoubleSide,roughness:.38,metalness:.12,emissive:'#ffffff',emissiveMap:t,emissiveIntensity:.14});
+// nadadeiras translúcidas (neon etc.) tinham opacidade abaixo do corte do 3D e sumiam: garante opacidade mínima nas nadadeiras
+const finCv=new Map();function fishCanvas3(f){const c0=fishCanvas(f);let c=finCv.get(c0);if(c)return c;c=mkCanvas(c0.width,c0.height);const x=c.getContext('2d');x.drawImage(c0,0,0);
+ const im=x.getImageData(0,0,c.width,c.height),D=im.data;for(let i=3;i<D.length;i+=4){const a=D[i];if(a>12&&a<150){D[i]=150;D[i-3]=Math.min(255,D[i-3]*.9+22);D[i-2]=Math.min(255,D[i-2]*.9+24);D[i-1]=Math.min(255,D[i-1]*.9+26)}}
+ x.putImageData(im,0,0);finCv.set(c0,c);return c}
+function fishMat(f){const t=tex(fishCanvas3(f));const m=new T.MeshStandardMaterial({map:t,alphaTest:.45,side:T.DoubleSide,roughness:.38,metalness:.12,emissive:'#ffffff',emissiveMap:t,emissiveIntensity:.14});
  m.userData.uT={value:Math.random()*6};m.userData.uA={value:.06};m.userData.uC={value:0};m.userData.uS={value:1};const bh=SHAPES[SP[f.sp].shape].h*.44;
  // onda do corpo cresce até a cauda; a nadadeira caudal abre e fecha com a velocidade, os lobos atrasam e flexionam;
  // dorsal e anal (fora do corpo) tremulam com uma onda que corre da cabeça para a cauda
@@ -4241,7 +4261,7 @@ let sel=null;function select(x){if(x&&x!==sel&&tk&&tk.bio==='cobra'&&x.sp&&!isRe
 /* ---------- quadro a quadro ---------- */
 let lastNight=null;
 function frame(t,dt,time){if(t!==tk)return;if(t.bio==='cobra')return frameTerr(t,dt,time);
- G.tron=troncos(t);moleHits(t,time);snipStep(dt);uPlant.value=time;uCaus.value=time;syncChocs();nbStep(time);if(t.palu)paluStep(t,dt,time);ecoStep(t,dt,time);
+ G.tron=troncos(t);moleHits(t,time);snipStep(dt);uPlant.value=time;uCaus.value=time;syncChocs();nbStep(time);if(t.palu)paluStep(t,dt,time);ecoStep(t,dt,time);marcasStep(time);
  const hour=(S.min/60)%24,night=hour<7||hour>=21,L=eqOf(t,'luz');
  const par=lightPar(t),k=t.luzK||6500,warm=clamp((6500-k)/3500,-1,1);
  const col=new T.Color(warm>0?'#ffffff':'#ffffff');if(warm>0)col.lerp(new T.Color('#ffc890'),warm);else col.lerp(new T.Color('#b8dcff'),-warm);
@@ -4769,7 +4789,30 @@ function p8Planta(it,d){const g=new T.Group(),R=srand((d.seed||3)+it.id.length*1
  ({aroide:p8aroide,brom:p8brom,feto:p8feto,capim:p8capim,papiro:p8papiro,trepa:p8trepa,ascidio:p8ascidio,tapete:tapeteMesh})[P.m](P,R,g);
  g.userData.plant=1;return g}
 
-return{snip,agora:a=>agoraDe(a),dbgQ:()=>G.rainha?[G.rainha.x,G.rainha.z,G.rainha.v,G.rainha.tm,olheiros(tk)[0]]:'sem',dbgAt:(sx,sz,dist,ay,el)=>{if(sx==null){G.camOv=null;return}G.camOv=()=>{const t=new T.Vector3(sx-tk.w/2,BASE+1.4+soloAt(tk,sx,sz)+1,tk.d/2-sz);cam.position.set(t.x+Math.sin(ay)*Math.cos(el)*dist,t.y+Math.sin(el)*dist,t.z+Math.cos(ay)*Math.cos(el)*dist);cam.lookAt(t)}},dbgDeco:()=>[...decoM].map(([d,o])=>[d.it,+o.position.x.toFixed(1),+o.position.y.toFixed(1),+o.position.z.toFixed(1),BASE,o.parent&&o.parent.type]),dbgS:()=>[...snkM.values()],dbgPlace:(i,x,z,hd)=>{const o=[...snkM.values()][i];if(!o)return;if(o.tipo==='cobra'){const c=[];for(let k=0;k<SN_N;k++){const u=k/(SN_N-1);c.push({x:x-Math.cos(hd||0)*u*o.L*.55,z:z-Math.sin(hd||0)*u*o.L*.55+Math.sin(u*9)*o.L*.06,y:(k<3?snR([...snkM.keys()][i])*(1.35-k*.22):snR([...snkM.keys()][i])*.62)})}o.coil=c;o.st='rest';o.tm=999;return}o.x=x;o.z=z;o.y=o.yT=0;o.st='rest';o.tm=999;o.hd=hd||0;o.alvo=null},dbgLook:(k,dist,ay,el)=>{if(k==null){G.camOv=null;return}G.camOv=()=>{let o=null;if(typeof k==='number'){o=[...snkM.values()][k];const oo=o;o=o&&(o.g||{getWorldPosition:v=>v.copy(oo.hp)})}else{const l=[...(G.critM?G.critM.values():[]),...(G.popM||[])].filter(c=>c.sp.id===k);o=l[0]&&l[0].m}if(!o)return;const t=new T.Vector3();o.getWorldPosition(t);cam.position.set(t.x+Math.sin(ay)*Math.cos(el)*dist,t.y+Math.sin(el)*dist,t.z+Math.cos(ay)*Math.cos(el)*dist);cam.lookAt(t)}},dbgCrit:(k,o)=>{const l=[...(G.critM?G.critM.values():[]),...(G.popM||[])].filter(c=>c.sp.id===k);l.forEach(c=>Object.assign(c,o));return l.map(c=>c.st+':'+c.x.toFixed(0)+','+c.z.toFixed(0)+','+c.m.position.y.toFixed(1)).join(' ')},dbgTerr:()=>[...snkM.values()].map(s=>s.st).join(",")+"|"+G.prey.map(p=>p.st).join(","),init,setTank,openCab,startTpa,tpaBusy:()=>!!G.tpa,netShow,netAt,netCatch,pickNear,syncFish,syncDeco,updateSub,setSubTexture,placeDeco,rebuildDeco,refreshPlants,view,zoomBy,pick,subPoint,select,frame,setOrbit,waterPoint,cam:camM,get view_(){return curView}};
+/* ---------- Lote 12: anel da pá sobre o substrato e marcas de "precisa podar" ---------- */
+const BR_COR={add:'#7fe08a',dig:'#ff9a5a',move:'#5fd8e4',smooth:'#f0e08a'};
+function brushRing(p,r,tool){if(!G.root)return;if(!G.brR){const m=new T.Mesh(new T.RingGeometry(.8,1,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.85,depthTest:false}));
+  const c=new T.Mesh(new T.CircleGeometry(1,48).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:'#fff',transparent:true,opacity:.28,depthTest:false}));m.add(c);m.renderOrder=20;c.renderOrder=20;G.brR=m}
+ const m=G.brR;if(!p){if(m.parent)m.parent.remove(m);return}if(m.parent!==G.root)G.root.add(m);const t=tk;
+ m.position.set(wx(p.x),BASE+1.6+groundAt(t,p.x,p.z),wz(p.z));m.scale.setScalar(r);const col=BR_COR[tool]||'#fff';m.material.color.set(col);m.children[0].material.color.set(col)}
+function marcas(list){G.marcas=G.marcas||[];for(const s of G.marcas)s.parent&&s.parent.remove(s);G.marcas=[];if(!G.root)return;
+ const tx=texOf('marcaPoda',()=>{const c=mkCanvas(128,128),x=c.getContext('2d');x.fillStyle='rgba(255,170,60,.95)';x.beginPath();x.arc(64,64,56,0,6.283);x.fill();x.lineWidth=6;x.strokeStyle='#fff';x.stroke();x.font='bold 70px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#2a1200';x.fillText('✂',64,68);return c});
+ const bx=new T.Box3();for(const d of list){const o=decoM.get(d);if(!o)continue;bx.setFromObject(o);if(!isFinite(bx.max.y))continue;
+  const sp=new T.Sprite(new T.SpriteMaterial({map:tx,depthTest:false,transparent:true}));sp.renderOrder=21;sp.scale.setScalar(Math.max(5,Math.min(9,tk.w/18)));sp.position.set((bx.min.x+bx.max.x)/2,bx.max.y+4,(bx.min.z+bx.max.z)/2);sp.userData.marca=d;G.root.add(sp);G.marcas.push(sp)}}
+function marcasStep(time){if(!G.marcas)return;for(const s of G.marcas){const k=1+Math.sin(time*4)*.08;s.material.opacity=.75+.25*Math.sin(time*4);s.scale.setScalar(Math.max(5,Math.min(9,tk.w/18))*k)}}
+
+/* ---------- Lote 12: plantas e objetos assentam no relevo (não flutuam em morro/ondulação) ---------- */
+const _bxA=new T.Box3();
+const placeDeco0=placeDeco;placeDeco=function(d){placeDeco0(d);const o=decoM.get(d),t=tk,it=ITEM[d.it];if(!o||!it||!t)return;
+ if(it.tipo==='flutua'||it.tipo==='carpet'||it.tipo==='formig'||isGal(it)||it.cat==='equip')return;
+ const cx=d.x*t.w,cz=d.z*t.d,g0=groundAt(t,cx,cz);
+ // raio de apoio: metade da largura do objeto (limitado), medido sem a posição vertical
+ _bxA.setFromObject(o);let rr=isFinite(_bxA.max.x)?Math.min(it.cat==='flora'?5:9,Math.max(1.2,Math.min(_bxA.max.x-_bxA.min.x,_bxA.max.z-_bxA.min.z)*(it.cat==='flora'?.28:.4))):2;
+ let mn=g0,mx=g0;for(let k=0;k<10;k++){const a=k/10*6.283;for(const f of[.5,1]){const h=groundAt(t,clamp(cx+Math.cos(a)*rr*f,0,t.w),clamp(cz+Math.sin(a)*rr*f,0,t.d));if(h<mn)mn=h;if(h>mx)mx=h}}
+ const incl=mx-mn;if(incl<.15)return;
+ // afunda até o ponto mais baixo da base (+ um pouco, conforme a inclinação): o lado alto fica "enterrado", como na vida real
+ const y=BASE+1.2+mn-Math.min(1.5,incl*.15);o.position.y=it.tipo==='arvore'?Math.min(o.position.y,y):y};
+return{snip,brushRing,marcas,inset,dbgFish:(i,dist,ay)=>{if(i==null){G.camOv=null;return}G.camOv=()=>{const o=[...fishM.values()][i];if(!o)return;const g=o.g||o.m||o;const t=new T.Vector3(),q=new T.Quaternion();g.getWorldPosition(t);g.getWorldQuaternion(q);const side=new T.Vector3(0,0,1).applyQuaternion(q);side.y=0;side.normalize();const fw=new T.Vector3(1,0,0).applyQuaternion(q);t.addScaledVector(fw,-(ay||0));cam.position.set(t.x+side.x*dist,t.y+dist*.1,t.z+side.z*dist);cam.lookAt(t)}},dbgFishL:()=>[...fishM.entries()].map(([f,o])=>f.sp+":"+Object.keys(o).join("/")),agora:a=>agoraDe(a),dbgQ:()=>G.rainha?[G.rainha.x,G.rainha.z,G.rainha.v,G.rainha.tm,olheiros(tk)[0]]:'sem',dbgAt:(sx,sz,dist,ay,el)=>{if(sx==null){G.camOv=null;return}G.camOv=()=>{const t=new T.Vector3(sx-tk.w/2,BASE+1.4+soloAt(tk,sx,sz)+1,tk.d/2-sz);cam.position.set(t.x+Math.sin(ay)*Math.cos(el)*dist,t.y+Math.sin(el)*dist,t.z+Math.cos(ay)*Math.cos(el)*dist);cam.lookAt(t)}},dbgDeco:()=>[...decoM].map(([d,o])=>[d.it,+o.position.x.toFixed(1),+o.position.y.toFixed(1),+o.position.z.toFixed(1),BASE,o.parent&&o.parent.type]),dbgS:()=>[...snkM.values()],dbgPlace:(i,x,z,hd)=>{const o=[...snkM.values()][i];if(!o)return;if(o.tipo==='cobra'){const c=[];for(let k=0;k<SN_N;k++){const u=k/(SN_N-1);c.push({x:x-Math.cos(hd||0)*u*o.L*.55,z:z-Math.sin(hd||0)*u*o.L*.55+Math.sin(u*9)*o.L*.06,y:(k<3?snR([...snkM.keys()][i])*(1.35-k*.22):snR([...snkM.keys()][i])*.62)})}o.coil=c;o.st='rest';o.tm=999;return}o.x=x;o.z=z;o.y=o.yT=0;o.st='rest';o.tm=999;o.hd=hd||0;o.alvo=null},dbgLook:(k,dist,ay,el)=>{if(k==null){G.camOv=null;return}G.camOv=()=>{let o=null;if(typeof k==='number'){o=[...snkM.values()][k];const oo=o;o=o&&(o.g||{getWorldPosition:v=>v.copy(oo.hp)})}else{const l=[...(G.critM?G.critM.values():[]),...(G.popM||[])].filter(c=>c.sp.id===k);o=l[0]&&l[0].m}if(!o)return;const t=new T.Vector3();o.getWorldPosition(t);cam.position.set(t.x+Math.sin(ay)*Math.cos(el)*dist,t.y+Math.sin(el)*dist,t.z+Math.cos(ay)*Math.cos(el)*dist);cam.lookAt(t)}},dbgCrit:(k,o)=>{const l=[...(G.critM?G.critM.values():[]),...(G.popM||[])].filter(c=>c.sp.id===k);l.forEach(c=>Object.assign(c,o));return l.map(c=>c.st+':'+c.x.toFixed(0)+','+c.z.toFixed(0)+','+c.m.position.y.toFixed(1)).join(' ')},dbgTerr:()=>[...snkM.values()].map(s=>s.st).join(",")+"|"+G.prey.map(p=>p.st).join(","),init,setTank,openCab,startTpa,tpaBusy:()=>!!G.tpa,netShow,netAt,netCatch,pickNear,syncFish,syncDeco,updateSub,setSubTexture,placeDeco,rebuildDeco,refreshPlants,view,zoomBy,pick,subPoint,select,frame,setOrbit,waterPoint,cam:camM,get view_(){return curView}};
 })();
 </script>
 <script>/* Rádio e sonoplastia. Tudo é sintetizado na hora com Web Audio: as 22 músicas são composições originais geradas
@@ -4940,7 +4983,7 @@ function frame(now){const dt=Math.min(.05,(now-lastT)/1000||0);lastT=now;
  if(brush&&brush.on&&brush.p)applyBrush(t,brush.p,dt);
  W.frame(t,dt,now/1000);
  if(now-lastHud>500){lastHud=now;hud()}
- if(now-lastSide>1000){lastSide=now;if(!$('#sheet').hidden&&!(sideTab==='ficha'&&!selFish)&&sideTab!=='mis')renderSide(true);if(mode==='pa')renderShovel(true);if(mode==='arm')renderArm(true);if(mode==='rede')renderNet(true);if(!M.hidden&&$('#mt').textContent==='Reprodução')renderRepro();if(!M.hidden&&$('#mt').textContent==='Captura'&&!mDown){const el=$('#expList');if(el){const h=expList();if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}}}save()}
+ if(now-lastSide>1000){lastSide=now;if(!$('#sheet').hidden&&!(sideTab==='ficha'&&!selFish)&&sideTab!=='mis')renderSide(true);if(mode==='pa')renderShovel(true);{const n=precisaPoda(tank()).length,bm=$('#badgeM');if(bm){bm.hidden=!n;bm.textContent=n}}if(mode==='arm')renderArm(true);if(mode==='rede')renderNet(true);if(!M.hidden&&$('#mt').textContent==='Reprodução')renderRepro();if(!M.hidden&&$('#mt').textContent==='Captura'&&!mDown){const el=$('#expList');if(el){const h=expList();if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}}}save()}
  requestAnimationFrame(frame)}
 
 /* ---------- HUD ---------- */
@@ -4997,14 +5040,14 @@ cv.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY,moved:false,
  if(mode==='deco'&&placeId==null&&decoTool!=='poda'){const h=W.pick(e.clientX,e.clientY,'deco');
   if(h&&h.deco){decoSel=h.deco;W.select(h.deco);dragDeco=h.deco;W.setOrbit(false);renderDeco()}
   else{dragDeco=null;W.setOrbit(true)}}
- if(mode==='pa'){const p=W.subPoint(e.clientX,e.clientY);if(p){brush.on=true;brush.p=p;brush.last=null;brush.lago=0;brush.used=1}}});
+ if(mode==='pa'){const p=W.subPoint(e.clientX,e.clientY);if(p){snapSub(tank());brush.on=true;brush.p=p;brush.last=null;brush.lago=0;brush.used=1;W.brushRing(p,brush.r,brush.tool)}}});
 cv.addEventListener('pointermove',e=>{if(mode==='rede'&&!down){const wp=W.waterPoint(e.clientX,e.clientY);if(wp)W.netAt(wp)}if(!down)return;if(Math.hypot(e.clientX-down.x,e.clientY-down.y)>6)down.moved=true;
- if(mode==='deco'&&dragDeco&&down.moved){const p=W.subPoint(e.clientX,e.clientY);if(p){const t=tank();dragDeco.x=clamp(p.x/t.w,.04,.96);dragDeco.z=clamp(p.z/t.d,.05,.95);W.placeDeco(dragDeco)}}
- if(mode==='pa'&&brush.on){const p=W.subPoint(e.clientX,e.clientY);if(p)brush.p=p}});
-const up=e=>{const d=down;down=null;if(mode==='pa'&&brush){if(brush.on&&brush.used)prog('pa',1);brush.on=false}
+ if(mode==='deco'&&dragDeco&&down.moved){const p=W.subPoint(e.clientX,e.clientY);if(p){const t=tank();{const err=lugarPlanta(t,ITEM[dragDeco.it],p.x,p.z);if(err){if(!down.avisou){down.avisou=1;toast(err)}return}}dragDeco.x=clamp(p.x/t.w,.04,.96);dragDeco.z=clamp(p.z/t.d,.05,.95);W.placeDeco(dragDeco)}}
+ if(mode==='pa'&&brush.on){const p=W.subPoint(e.clientX,e.clientY);if(p){brush.p=p;W.brushRing(p,brush.r,brush.tool)}}});
+const up=e=>{const d=down;down=null;if(mode==='pa'&&brush){if(brush.on&&brush.used){prog('pa',1);setTimeout(()=>renderShovel(true),30)}brush.on=false}
  if(dragDeco){dragDeco=null;save()}
  if(!d||d.moved)return;
- if(mode==='deco'&&decoTool==='poda'){const h=W.pick(e.clientX,e.clientY,'deco');if(h&&h.deco){toast(podar(tank(),h.deco));W.placeDeco(h.deco);W.snip&&W.snip(h.deco);save()}return}
+ if(mode==='deco'&&decoTool==='poda'){const h=W.pick(e.clientX,e.clientY,'deco');if(h&&h.deco){toast(podar(tank(),h.deco));W.placeDeco(h.deco);W.snip&&W.snip(h.deco);W.marcas(precisaPoda(tank()));renderDeco();save()}return}
  if(mode==='deco'){if(placeId!=null){const p=W.subPoint(e.clientX,e.clientY);if(p)placeNew(p);return}
   const h=W.pick(e.clientX,e.clientY,'deco');if(h&&h.deco)return;decoSel=null;W.select(null);renderDeco();return}
  if(mode==='pa')return;
@@ -5052,9 +5095,9 @@ function renderSide(soft){{const tb=$('#sheet').querySelector('[data-t=aq]');if(
  if(sideTab==='aq'&&t.bio==='cobra')h=sideCobra(t)+(typeof terrExtra==='function'?terrExtra(t):'')+rendaSec(t);
  else if(sideTab==='aq'){const lot=bioload(t)/capacity(t),bel=beauty(t);
   h+=`<h3 style="font-size:19px">${esc(t.nome)}</h3><div class="mut" style="font-size:13px">${bioNome(t)} · ${t.L} L${t.palu?' de água':''} · ${t.w}×${t.d}×${t.h} cm</div>`;if(t.palu)h+=ecoSec(t);
-  const ut=t.ultTpa==null?0:(S.min-t.ultTpa)/1440;
+  const ut=t.ultTpa==null?0:(S.min-t.ultTpa)/1440/CARE_DIV; // dias reais
   h+=`<div class="sec">Cuidados</div><div class="acts2"><button class="btn sm ghost" data-act="poda">✂ Tesoura de poda</button><button class="btn sm ghost" data-act="tpa">Trocar 30% da água (${custo.tpa(t)})</button><button class="btn sm ghost" data-act="vac">Sifonar (${custo.vac(t)})</button><button class="btn sm ghost" data-act="medir">Medir a água (${custo.medir(t)})</button><button class="btn sm ghost" data-act="armario">Abrir armário</button><button class="btn sm ghost" data-act="feed">Alimentar</button><button class="btn sm ghost" data-act="repro">Reprodução (${t.repro.length})</button></div>`;
-  h+=`<div class="sec">Manutenção</div><dl class="kv"><dt>Água</dt><dd style="color:${ut>2?'var(--bad)':ut>1?'var(--warn)':'inherit'}">trocada há ${ut<1/24?'pouco':ut<1?Math.round(ut*24)+' h de jogo':Math.floor(ut)+' dia(s)'}</dd><dt>Filtro</dt><dd style="color:${t.filt>.85?'var(--bad)':t.filt>.6?'var(--warn)':'inherit'}">${t.limpando?'em limpeza ('+durMs(t.limpaFim-Date.now())+')':Math.round(t.filt*100)+'% sujo'}</dd><dt>Luz</dt><dd style="color:${t.luzQuebrada?'var(--bad)':'inherit'}">${t.luzQuebrada?'queimada':'funcionando'}</dd><dt>Termostato</dt><dd style="color:${t.aquecQuebrado?'var(--bad)':'inherit'}">${t.aquecQuebrado?'quebrado':'funcionando'}</dd><dt>Ração</dt><dd>${(S.inv.racao||0)+(S.inv.racaoP||0)} porções</dd></dl>`;
+  h+=`<div class="sec">Manutenção</div><dl class="kv"><dt>Água</dt><dd style="color:${ut>4?'var(--bad)':ut>3?'var(--warn)':'inherit'}">trocada há ${ut<1/24?'pouco':ut<1?Math.round(ut*24)+' h':Math.floor(ut)+' dia(s)'} · troque a cada 3 dias</dd><dt>Filtro</dt><dd style="color:${t.filt>.85?'var(--bad)':t.filt>.6?'var(--warn)':'inherit'}">${t.limpando?'em limpeza ('+durMs(t.limpaFim-Date.now())+')':Math.round(t.filt*100)+'% sujo'}</dd><dt>Luz</dt><dd style="color:${t.luzQuebrada?'var(--bad)':'inherit'}">${t.luzQuebrada?'queimada':'funcionando'}</dd><dt>Termostato</dt><dd style="color:${t.aquecQuebrado?'var(--bad)':'inherit'}">${t.aquecQuebrado?'quebrado':'funcionando'}</dd><dt>Ração</dt><dd>${(S.inv.racao||0)+(S.inv.racaoP||0)} porções</dd></dl>`;
   const md=t.medido,mk=k=>!!md&&md[k]!=null;
   h+=`<div class="sec">Água · ${te?esc(te.nome):'sem kit de teste'}${md?' · medido há '+(S.min-md.min<60?Math.round(S.min-md.min)+' min':Math.round((S.min-md.min)/60)+' h')+' de jogo':''}</div>`;
   if(!md)h+='<p class="mut" style="font-size:13px;margin:0 0 6px">Toque em <b>Medir a água</b> para ver amônia, nitrito, nitrato e pH. Medir dá experiência.</p>';
@@ -5098,7 +5141,7 @@ function doAct(a){const t=tank();
  if(a==='borrifo')toast(borrifar(t));else if(a==='tratarT')toast(tratarTerra(t));else if(a==='formFeed')toast(alimentarFormigas(t));else if(a==='sementes')toast(reporSementes(t));else if(a==='terraFeed')toast(alimentarTerra(t));else if(a==='eco'){sideTab='aq';openSheet()}
  else if(a==='feed'){if(temCobraComFome(t)&&!S._presaOk){escolhaPresa(t);return}S._presaOk=0;toast(feedT(t))}else if(a==='aquec')toast(actAquec(t));else if(a==='limparT')toast(actLimparT(t));else if(a==='tpa')doTpa();else if(a==='vac')toast(actVac(t));
  else if(a==='filtro'){if(mode!=='arm')enterMode('arm');toast(actFilter(t))}
- else if(a==='poda'){enterMode('deco');decoTool='poda';renderDeco();toast('Tesoura na mão: toque numa planta para podar.');return}
+ else if(a==='poda'){irPara('poda');return}
  else if(a==='armario')enterMode('arm');else if(a==='rede')enterMode('rede');else if(a==='repro')openRepro();else if(a==='inv')invEntrar();
  else if(a==='luz')toast(actLuz(t));else if(a==='medir')toast(actMedir(t));
  else if(a==='sacos'){const pr=t.sacos.filter(sc=>Date.now()>=sc.fim);for(const sc of pr)toast(soltarSaco(t,sc))}
@@ -5161,26 +5204,33 @@ let decoSel=null,placeId=null,decoTool='mover';
 function enterMode(m){exitMode();mode=m;$('#dock').hidden=true;$('#sheet').hidden=true;selFish=null;
  if(m==='arm'){$('#armBar').hidden=false;W.openCab(true);renderArm();W.setOrbit(true);return}
  if(m==='rede'){$('#netBar').hidden=false;W.netShow(true);renderNet();W.setOrbit(true);return}
- if(m==='deco'){$('#decoBar').hidden=false;renderDeco()}else{brush={tool:'move',r:5,on:false,p:null};$('#shovelBar').hidden=false;renderShovel();W.view('front');for(const x of $('#cam').querySelectorAll('[data-v]'))x.classList.toggle('on',x.dataset.v==='front')}
+ if(m==='deco'){$('#decoBar').hidden=false;renderDeco()}else{brush={tool:'add',r:6,forca:1,on:false,p:null};undoSub=[];vCima=false;$('#shovelBar').hidden=false;renderShovel();dica('pa','⛏ Substrato',['Escolha a ferramenta: Elevar faz morros, Cavar faz buracos, Empurrar arrasta a areia e Alisar nivela.','Arraste UM dedo sobre a areia. O círculo colorido mostra onde a pá vai mexer.','Errou? Toque em ↶ Desfazer. Dois dedos giram a câmera; “Ver de cima” ajuda a desenhar.']);W.view('front');for(const x of $('#cam').querySelectorAll('[data-v]'))x.classList.toggle('on',x.dataset.v==='front')}
  W.setOrbit(m!=='pa')}
-function exitMode(){if(!mode)return;decoTool='mover';if(mode==='arm')W.openCab(false);if(mode==='rede')W.netShow(false);mode=null;decoSel=null;placeId=null;W.select(null);$('#decoBar').hidden=$('#shovelBar').hidden=$('#armBar').hidden=$('#netBar').hidden=true;$('#dock').hidden=false;W.setOrbit(true);save()}
-$('#dArm').onclick=()=>enterMode('arm');$('#dNet').onclick=()=>enterMode('rede');
+function exitMode(){if(!mode)return;fechaDica();W.inset(0);W.brushRing(null);W.marcas([]);decoTool='mover';if(mode==='arm')W.openCab(false);if(mode==='rede')W.netShow(false);mode=null;decoSel=null;placeId=null;W.select(null);$('#decoBar').hidden=$('#shovelBar').hidden=$('#armBar').hidden=$('#netBar').hidden=true;$('#dock').hidden=false;W.setOrbit(true);save()}
+$('#dArm').onclick=()=>enterMode('arm');$('#dMontar').onclick=()=>openMontar();$('#dNet').onclick=()=>enterMode('rede');
 function invGroups(){const g=[];S.inv.deco.forEach((d,i)=>{const k=d.it+':'+(d.s||1)+(ITEM[d.it]&&ITEM[d.it].cat==='flora'&&ITEM[d.it].tipo!=='carpet'?((d.g??.35)>=.99?':A':':m'):'');const e=g.find(x=>x.k===k);if(e)e.idx.push(i);else g.push({k,d,idx:[i]})});return g}
 function renderDeco(){const bar=$('#decoBar'),t=tank();let h='';
  if(decoSel){const it=ITEM[decoSel.it],pl=it.cat==='flora'&&it.tipo!=='carpet';h=`<div class="row"><h3>${esc(it.nome)}</h3><span class="hint">${pl?infoPlanta(it,decoSel):'Arraste para mover.'}</span><span class="sp" style="flex:1"></span>
   <button class="btn sm ghost" data-r="-1" aria-label="Girar para a esquerda">⟲ Girar</button><button class="btn sm ghost" data-r="1" aria-label="Girar para a direita">Girar ⟳</button>${pl?`<button class="btn sm ghost" id="dPoda">✂ Podar</button><button class="btn sm ghost" id="dVend">Vender (${fmt(valorPlanta(it,decoSel))})</button>`:''}<button class="btn sm ghost" id="dGuard">Guardar</button><button class="btn sm" id="dOk">Concluir</button></div>`}
- else{const gs=invGroups().filter(g=>fitsTank(ITEM[g.d.it],t));h=`<div class="row"><div class="seg"><button class="${decoTool==='mover'?'on':''}" id="dMover">Objetos</button><button class="${decoTool==='poda'?'on':''}" id="dTesoura">✂ Tesoura</button><button id="dPa">Pá (areia)</button></div><span class="hint">${decoTool==='poda'?'Toque numa planta para podar. Cada toque corta um pouco (até 3 cortes por dia, sem passar de 70% do tamanho adulto).':placeId!=null?'Toque no substrato para colocar.':'Toque num objeto para mover, girar, podar ou vender, ou escolha um item abaixo.'}</span><span style="flex:1"></span><button class="btn sm ghost" id="dInv2">Inventário</button><button class="btn sm ghost" id="dLoja">Loja</button><button class="btn sm" id="dOk">Concluir</button></div>
-  <div class="tray">${gs.length?gs.map(g=>`<button data-pick="${g.k}" class="${placeId===g.k?'on':''}"><canvas data-th="i:${g.d.it}:${g.d.seed||1}:${g.d.s||1}" width="168" height="104"></canvas>${esc(ITEM[g.d.it].nome)}${g.d.s&&g.d.s!==1?' ('+SIZES.find(z=>z.s===g.d.s)?.id+')':''}${g.k.endsWith(':A')?' (adulta)':g.k.endsWith(':m')?' (muda)':''} ×${g.idx.length}</button>`).join(''):'<span class="hint">Nada no inventário que sirva neste habitat. Compre na Loja.</span>'}</div>`}
- bar.innerHTML=h;drawThumbs(bar)}
+ else{const gs=invGroups().filter(g=>fitsTank(ITEM[g.d.it],t));const pp=precisaPoda(t);h=`<div class="row">${tabs3(decoTool==='poda'?'poda':'obj')}<span class="hint">${decoTool==='poda'?'Toque numa planta com o selo ✂ (ou no nome dela abaixo) para podar. Cada toque corta um pouco (até 3 cortes por dia, sem passar de 70% do tamanho adulto).':placeId!=null?'Toque no substrato para colocar.':'Toque num objeto para mover, girar, podar ou vender, ou escolha um item abaixo.'}</span><span style="flex:1"></span><button class="btn sm ghost" id="dInv2">Inventário</button><button class="btn sm ghost" id="dLoja">Loja</button><button class="btn sm" id="dOk">Concluir</button></div>
+  ${decoTool==='poda'?`<div class="pchips">${pp.length?pp.map((d,i)=>`<button data-podai="${i}">✂ ${esc(ITEM[d.it].nome)} · passou ${Math.round((d.ex||0)*100)}%</button>`).join(''):'<span class="hint">Nenhuma planta precisa de poda agora. Você ainda pode tocar numa planta adulta para deixá-la menor.</span>'}</div>`:`<div class="tray">${gs.length?gs.map(g=>`<button data-pick="${g.k}" class="${placeId===g.k?'on':''}"><canvas data-th="i:${g.d.it}:${g.d.seed||1}:${g.d.s||1}" width="168" height="104"></canvas>${esc(ITEM[g.d.it].nome)}${g.d.s&&g.d.s!==1?' ('+SIZES.find(z=>z.s===g.d.s)?.id+')':''}${g.k.endsWith(':A')?' (adulta)':g.k.endsWith(':m')?' (muda)':''} ×${g.idx.length}</button>`).join(''):'<span class="hint">Nada no inventário que sirva neste habitat. Compre na Loja.</span>'}</div>`}`}
+ bar.innerHTML=h;drawThumbs(bar);ajustaVista()}
 $('#decoBar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.id==='dOk')return exitMode();if(b.id==='dLoja')return openShop(tank().bio==='cobra'?'terrario':'pedras');if(b.id==='dInv2')return openInv();if(b.id==='dPa')return enterMode('pa');
  if(b.dataset.r&&decoSel){decoSel.rot=(decoSel.rot||0)+b.dataset.r*Math.PI/12;W.placeDeco(decoSel);save()}
  if(b.id==='dMover'){decoTool='mover';return renderDeco()}if(b.id==='dTesoura'){decoTool='poda';placeId=null;decoSel=null;W.select(null);return renderDeco()}
+ if(b.dataset.podai!=null){const d=precisaPoda(tank())[+b.dataset.podai];if(d){toast(podar(tank(),d));W.placeDeco(d);W.snip&&W.snip(d);W.marcas(precisaPoda(tank()));renderDeco();save()}return}
  if(b.id==='dPoda'&&decoSel){toast(podar(tank(),decoSel));W.placeDeco(decoSel);W.snip&&W.snip(decoSel);renderDeco();save();return}
  if(b.id==='dVend'&&decoSel){const t=tank(),it=ITEM[decoSel.it];toast(venderPlanta(it,decoSel));t.deco.splice(t.deco.indexOf(decoSel),1);W.select(null);W.syncDeco(t);decoSel=null;hud();renderDeco();save();return}
  if(b.id==='dGuard'&&decoSel){const t=tank();t.deco.splice(t.deco.indexOf(decoSel),1);S.inv.deco.push({it:decoSel.it,s:decoSel.s||1,seed:decoSel.seed,g:decoSel.g,ex:decoSel.ex});W.select(null);W.syncDeco(t);decoSel=null;toast('Guardado no inventário.');renderDeco();save()}
  if(b.dataset.pick){placeId=placeId===b.dataset.pick?null:b.dataset.pick;renderDeco()}});
+// Lote 12: planta terrestre não vai para dentro d'água e planta aquática não vai para a terra seca
+function lugarPlanta(t,it,x,z){if(!t||!isPalu(t)||!it||it.cat!=='flora'||it.lago===1)return'';
+ const naAgua=groundAt(t,x,z)<aguaAlt(t)-.5,aquat=it.lago===2||it.tipo==='flutua'||it.bio!=='terra';
+ if(aquat&&!naAgua)return it.nome+' é planta aquática: plante dentro do lago (onde tem água).';
+ if(!aquat&&naAgua)return it.nome+' é planta terrestre: plante na parte seca, fora da água.';return''}
 function placeNew(p){const t=tank(),g=invGroups().find(x=>x.k===placeId);if(!g){placeId=null;return renderDeco()}
+ {const it0=ITEM[g.d.it],err=lugarPlanta(t,it0,p.x,p.z);if(err){toast(err);W.avisoLugar&&W.avisoLugar(p);return}}
  if(ITEM[g.d.it].cat==='flora'&&nPlantas(t)>=maxPlantas(t)){toast('A iluminação atual sustenta '+maxPlantas(t)+' plantas neste aquário. Faça upgrade da luz para colocar mais.');return}
  if(ITEM[g.d.it].tipo==='carpet'){const it=ITEM[g.d.it],had=!!t.tapete[it.id];if(!had&&nPlantas(t)>=maxPlantas(t)){toast('A iluminação atual sustenta '+maxPlantas(t)+' plantas. Faça upgrade da luz.');return}
   const n=carpetSeed(t,it.id,p.x,p.z);if(!n){toast('Aqui não dá: o tapete não cresce embaixo de pedras, troncos e objetos.');return}
@@ -5260,15 +5310,44 @@ function doTpa(){const t=tank();if(W.tpaBusy())return toast('A troca de água j�
  W.startTpa(t,()=>{toast(actTpa(t));hud();save();if(!$('#sheet').hidden)renderSide()});toast('Mangueira sugando 30% da água velha…')}
 
 /* ---------- modo Pá (esculpir substrato) ---------- */
+function ajustaVista(){const bar=mode==='pa'?$('#shovelBar'):mode==='deco'?$('#decoBar'):null;if(!bar||bar.hidden)return W.inset(0);const cv=$('#cv')||document.querySelector('canvas'),cr=cv.getBoundingClientRect(),br=bar.getBoundingClientRect();W.inset(Math.max(0,cr.bottom-br.top-80))}
 function renderShovel(soft){const t=tank(),bar=$('#shovelBar');
- if(soft){const e=$('#stock');if(e)e.textContent=t.subStock.toFixed(1)+' L';return}
- bar.innerHTML=`<div class="row" style="flex-wrap:nowrap;overflow-x:auto"><div class="seg" style="flex:none"><button id="pDeco">Objetos</button><button class="on">Pá (areia)</button></div><div class="seg" id="tools" style="flex:none"><button data-tool="move" class="${brush.tool==='move'?'on':''}">Mover</button><button data-tool="add" class="${brush.tool==='add'?'on':''}">Adicionar</button><button data-tool="dig" class="${brush.tool==='dig'?'on':''}">Cavar</button><button data-tool="smooth" class="${brush.tool==='smooth'?'on':''}">Alisar</button></div></div>
-  <div class="row" style="margin-top:6px"><input type="range" id="br" min="2" max="12" value="${brush.r}" aria-label="Tamanho da pá" style="flex:1;min-width:80px;max-width:200px"><span class="hint">Estoque: <b id="stock">${t.subStock.toFixed(1)} L</b></span>${t.palu?`</div><div class="row" style="margin-top:6px;flex-wrap:nowrap;overflow-x:auto"><span class="hint" style="flex:none">Relevo pronto:</span>${Object.entries(RELEVOS).map(([k,n])=>`<button class="btn sm ghost" style="flex:none" data-relevo="${k}">${n}</button>`).join('')}`:''}<span style="flex:1"></span><button class="btn sm ghost" id="pBuy">Comprar</button><button class="btn sm" id="pOk">Concluir</button></div>`}
-const TOOL_TIP={move:'Mover: arraste o dedo no substrato e a areia vai junto, sem gastar estoque.',add:'Adicionar: arraste para pôr areia do estoque.',dig:'Cavar: arraste para tirar areia (volta para o estoque).',smooth:'Alisar: arraste para nivelar.'};
-$('#shovelBar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.relevo){const t=tank();toast(relevo(t,b.dataset.relevo));W.updateSub(t);for(const d of t.deco)W.placeDeco(d);save();return}if(b.dataset.tool){brush.tool=b.dataset.tool;renderShovel();toast(TOOL_TIP[brush.tool]+' Para girar a câmera, use dois dedos.')}if(b.id==='pOk')exitMode();if(b.id==='pDeco')enterMode('deco');if(b.id==='pBuy')openShop(tank().bio==='cobra'?'terrario':'substrato')});
-$('#shovelBar').addEventListener('input',e=>{if(e.target.id==='br')brush.r=+e.target.value});
-function applyBrush(t,p,dt){const{nx,nz}=subGrid(t),cw=t.w/(nx-1),cd=t.d/(nz-1),H=t.subH,r=brush.r,maxH=t.h*(t.palu?.8:.45),rate=7*dt;let vol=0;
+ if(soft){const e=$('#stock');if(e)e.textContent=t.subStock.toFixed(1)+' L';const u=$('#pUndo');if(u)u.disabled=!undoSub.length;return}
+ const T=[['add','⬆','Elevar'],['dig','⬇','Cavar'],['move','✋','Empurrar'],['smooth','〰','Alisar']],Z=[[3,'P'],[6,'M'],[10,'G']];
+ bar.innerHTML=`<div class="row" style="flex-wrap:nowrap;gap:6px">${tabs3('pa')}<span style="flex:1"></span><button class="btn sm" id="pOk" style="flex:none;padding:8px 12px">✓ OK</button></div>
+  <div class="ftools" style="margin-top:8px">${T.map(([k,ic,n])=>`<button data-tool="${k}" class="${brush.tool===k?'on':''}"><b>${ic}</b>${n}</button>`).join('')}<button id="pUndo" ${undoSub.length?'':'disabled'} style="background:#3a2f12"><b>↶</b>Desfazer</button></div>
+  <div class="row" style="margin-top:8px;gap:6px;flex-wrap:wrap">
+   <span class="hint" style="flex:none">Pá</span><div class="seg" style="flex:none">${Z.map(([r,n])=>`<button data-r="${r}" class="${brush.r===r?'on':''}">${n}</button>`).join('')}</div>
+   <span class="hint" style="flex:none">Força</span><div class="seg" style="flex:none"><button data-f=".45" class="${brush.forca<1?'on':''}">Suave</button><button data-f="1.6" class="${brush.forca>=1?'on':''}">Forte</button></div>
+   <button class="btn sm ghost" id="pNivel" style="flex:none">Nivelar tudo</button>
+   <button class="btn sm ghost" id="pCima" style="flex:none">${vCima?'Ver de frente':'Ver de cima'}</button></div>
+  <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><span class="hint" style="flex:1 1 100%">${PA_DICA[brush.tool]}</span><span class="hint" style="flex:none">Estoque: <b id="stock">${t.subStock.toFixed(1)} L</b></span><button class="btn sm ghost" id="pBuy" style="flex:none">Comprar areia</button></div>
+  ${t.palu?`<div class="row" style="margin-top:6px;flex-wrap:nowrap;overflow-x:auto"><span class="hint" style="flex:none">Relevo pronto:</span>${Object.entries(RELEVOS).map(([k,n])=>`<button class="btn sm ghost" style="flex:none" data-relevo="${k}">${n}</button>`).join('')}</div>`:''}`;ajustaVista()}
+const PA_DICA={add:'Elevar: arraste o dedo para fazer morros (usa areia do estoque).',dig:'Cavar: arraste para fazer buracos e vales (a areia volta para o estoque).',move:'Empurrar: arraste e a areia vai junto com o dedo (não gasta estoque).',smooth:'Alisar: arraste para nivelar onde passar.'};
+let undoSub=[],vCima=false;
+function snapSub(t){undoSub.push({H:t.subH.slice(),st:t.subStock,tap:Object.fromEntries(Object.entries(t.tapete||{}).map(([k,v])=>[k,v.slice()]))});if(undoSub.length>20)undoSub.shift()}
+function tabs3(on){const n=precisaPoda(tank()).length;return`<div class="tabs3"><button data-tab3="obj" class="${on==='obj'?'on':''}">🪨 Objetos</button><button data-tab3="pa" class="${on==='pa'?'on':''}">⛏ Substrato</button><button data-tab3="poda" class="${on==='poda'?'on':''}">✂ Tesoura${n?' ('+n+')':''}</button></div>`}
+function precisaPoda(t){return(t.deco||[]).filter(d=>{const it=ITEM[d.it];return it&&it.cat==='flora'&&it.tipo!=='carpet'&&(d.ex||0)>.02})}
+function irPara(k){if(k==='pa')return enterMode('pa');if(mode!=='deco')enterMode('deco');decoTool=k==='poda'?'poda':'mover';placeId=null;decoSel=null;W.select(null);W.marcas(decoTool==='poda'?precisaPoda(tank()):[]);renderDeco();
+ if(k==='poda')dica('poda','✂ Tesoura',['As plantas com o selo laranja ✂ passaram do tamanho e precisam de poda.','Toque na planta (ou no nome dela na faixa de baixo) para dar um corte.','Até 3 cortes por planta por dia, sem passar de 70% do tamanho adulto. Às vezes sobra uma muda para o inventário.']);
+ else dica('obj','🪨 Objetos',['Escolha um item na faixa de baixo e toque no fundo do habitat para colocar.','Toque num objeto para selecionar; arraste para mover e use Girar.','Dois dedos giram e aproximam a câmera.'])}
+function dica(k,tit,passos){S.dicas=S.dicas||{};if(S.dicas[k])return;let el=$('#coach');if(!el){el=document.createElement('div');el.id='coach';document.body.appendChild(el)}
+ el.innerHTML=`<b>${tit}: como usar</b><ol>${passos.map(x=>`<li>${x}</li>`).join('')}</ol><button class="btn sm" id="coachOk">Entendi</button>`;el.hidden=false;
+ $('#coachOk').onclick=()=>{S.dicas[k]=1;el.hidden=true;save()}}
+function fechaDica(){const el=$('#coach');if(el)el.hidden=true}
+function openMontar(){const t=tank(),n=precisaPoda(t).length;openM('Montar o habitat',t.nome||'');const mb=$('#mb');mb.className='mbody one';
+ const card=(k,ic,tit,txt)=>`<button class="box" data-montar="${k}" style="width:100%;text-align:left;display:flex;gap:14px;align-items:center;padding:14px;margin-bottom:10px;cursor:pointer;color:inherit;font:inherit"><span style="font-size:34px;line-height:1">${ic}</span><span><b style="font-size:16px">${tit}</b><br><span class="mut" style="font-size:13px">${txt}</span></span></button>`;
+ mb.innerHTML=`<div class="mlist" style="max-width:560px"><p class="mut" style="margin-top:0">O que você quer mexer?</p>${card('obj','🪨','Objetos e plantas','Colocar, mover, girar, guardar e vender pedras, troncos e plantas.')}${card('pa','⛏','Substrato (pá)','Fazer morros, cavar vales e lagos, empurrar e alisar a areia ou a terra.')}${card('poda','✂','Tesoura (poda)',n?`<b style="color:#ffb35a">${n} planta${n>1?'s precisam':' precisa'} de poda agora.</b>`:'Aparar plantas grandes demais. Nenhuma precisa agora.')}</div>`;
+ mb.querySelectorAll('[data-montar]').forEach(b=>b.onclick=()=>{closeM();irPara(b.dataset.montar)})}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-tab3]');if(!b)return;e.stopPropagation();irPara(b.dataset.tab3)},true);
+$('#shovelBar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.tab3)return;const t=tank();
+ if(b.dataset.relevo){snapSub(t);toast(relevo(t,b.dataset.relevo));W.updateSub(t);for(const d of t.deco)W.placeDeco(d);save();return renderShovel()}
+ if(b.dataset.tool){brush.tool=b.dataset.tool;return renderShovel()}if(b.dataset.r){brush.r=+b.dataset.r;return renderShovel()}if(b.dataset.f){brush.forca=+b.dataset.f;return renderShovel()}
+ if(b.id==='pUndo'){const u=undoSub.pop();if(u){t.subH.splice(0,t.subH.length,...u.H);t.subStock=u.st;for(const k in u.tap)if(t.tapete[k])t.tapete[k].splice(0,u.tap[k].length,...u.tap[k]);W.updateSub(t);for(const d of t.deco)W.placeDeco(d);save();toast('Desfeito.')}return renderShovel()}
+ if(b.id==='pNivel'){snapSub(t);const H=t.subH,m=H.reduce((a,v)=>a+v,0)/H.length;for(let k=0;k<H.length;k++)H[k]=m;regraLago(t);W.updateSub(t);for(const d of t.deco)W.placeDeco(d);save();toast('Substrato nivelado: a mesma areia, tudo na mesma altura. Não gostou? ↶ Desfazer.');return renderShovel()}
+ if(b.id==='pCima'){vCima=!vCima;W.view(vCima?'top':'front');for(const x of $('#cam').querySelectorAll('[data-v]'))x.classList.toggle('on',x.dataset.v===(vCima?'top':'front'));return renderShovel()}
+ if(b.id==='pOk')exitMode();if(b.id==='pBuy')openShop(t.bio==='cobra'?'terrario':'substrato')});
+function applyBrush(t,p,dt){const{nx,nz}=subGrid(t),cw=t.w/(nx-1),cd=t.d/(nz-1),H=t.subH,r=brush.r,maxH=t.h*(t.palu?.8:.45),rate=7*dt*(brush.forca||1);let vol=0;
  const i0=Math.max(0,Math.floor((p.x-r*1.5)/cw)),i1=Math.min(nx-1,Math.ceil((p.x+r*1.5)/cw)),j0=Math.max(0,Math.floor((p.z-r*1.5)/cd)),j1=Math.min(nz-1,Math.ceil((p.z+r*1.5)/cd));
  // Mover: empurra a areia na direção do dedo (o volume se conserva)
  if(brush.tool==='move'){const L=brush.last;brush.last={x:p.x,z:p.z};if(!L)return;let dx=p.x-L.x,dz=p.z-L.z;const len=Math.hypot(dx,dz);if(len<.02)return;dx/=len;dz/=len;
@@ -5357,7 +5436,7 @@ function renderShop(){const mb=$('#mb');mb.className='mbody';const bios=shopSec=
  ${shopSec==='terrario'&&sub==='terrario'?novoTerrBox():''}<div class="grid">${list.length?list.map(it=>shopSec==='fauna'?faunaCard(it):itemCard(it)).join(''):'<p class="mut">Nada aqui ainda.</p>'}</div></div>`;
  drawThumbs(mb)}
 function terraCard(s){const t=tank(),lk=lockOf('terra'),hb=(s.hab||[]).map(k=>PALU[k].n.split(' (')[0].toLowerCase()).join(' e '),come=(s.come||[]).map(comidaNome).join(', ');
- const btn=lk?`<span class="lockmsg">${lk}</span>`:!isPalu(t)?'<span class="lockmsg">Selecione um paludário</span>':!(s.hab||[]).includes(t.palu)?`<span class="lockmsg">${(s.hab||[]).length===1&&s.hab[0]==='bioma'?'Só no bioma vivo':'Só no ecossistema misto'}</span>`:`<button class="btn sm" data-buyf="${s.id}">${s.pop?'Soltar':'Comprar'}</button>`;
+ const btn=lk?`<span class="lockmsg">${lk}</span>`:`<span class="mut" style="font-size:11px;margin-right:6px">vive em ${ondeAnimal(s)}</span><button class="btn sm" data-buyf="${s.id}">Comprar</button>`;
  return`<div class="item"><canvas data-th="t:${s.id}" width="460" height="220"></canvas><h3>${s.nome}</h3><i>${s.cient}</i><div class="stats">${s.pop?`<span>${s.qtd} unidades</span><span>população que se reproduz</span>`:`<span>${s.cm} cm</span><span>adulto em ${s.mat} d</span><span>${s.noturno?'noturno':'diurno'}</span><span>umidade ${s.umid||75}%+</span>${come?`<span>come ${come}</span>`:''}`}<span>${hb}</span></div><p>${s.desc}</p>
  <div class="row"><span class="price coin">${fmt(s.preco)}</span>${btn}</div></div>`}
 function snakeCard(s){const r=RAR[s.rar],lk=lockOf('cobra')||(s.rar==='raro'||s.rar==='super'?'Só por captura':''),lv=n=>['','baixa','média','alta'][n],rp=isRept(s);
@@ -5413,18 +5492,19 @@ $('#mb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.dataset.aclall){const ix=[];S.inv.ani.forEach((f,i)=>{if(f.sp===b.dataset.aclall&&ix.length<6)ix.push(i)});acl(ix)}
  if(b.dataset.rp)reproClick(b);
  if(b.dataset.sellinv)openSell(S.inv.ani[+b.dataset.sellinv],{inv:1});
+ if(b.dataset.sellterra){const f=S.inv.ani[+b.dataset.sellterra];if(f){const v=Math.round(SP[f.sp].preco*.6);S.inv.ani.splice(S.inv.ani.indexOf(f),1);S.coins+=v;toast(SP[f.sp].nome+' vendido por '+fmt(v)+' moedas.');hud();save();openInv()}return}
  if(b.dataset.vloja)sellDone('loja');if(b.dataset.vmkt)sellDone('mkt');if(b.dataset.cancel!=null)cancelAd(+b.dataset.cancel);
  if(b.dataset.shop&&!b.dataset.sec)openShop(b.dataset.shop);
  if(b.dataset.menu)menuAct(b.dataset.menu)});
 function pay(v){if(S.coins<v){toast('Moedas insuficientes.');return false}S.coins-=v;window.NPAG=(window.NPAG||0)+1;prog('buy',1);addXP(Math.min(25,2+Math.round(v/100)));$('#mx').textContent='Saldo: '+(S.inf?'∞':fmt(S.coins));return true}
-function buyFish(id){const sp=SP[id],t=tank();
- if(sp.bio==='terra'){toast(comprarTerra(t,id));hud();save();if(!M.hidden&&$('#mt').textContent==='Loja')renderShop();if(!$('#sheet').hidden)renderSide();return}
- if(sp.bio==='cobra'||t.bio==='cobra'){if(sp.bio!==t.bio)return toast(sp.bio==='cobra'?'Selecione um terrário (abas no topo) antes de comprar répteis.':'Selecione um aquário para comprar peixes.');
-  const adC=COMPRA_AD;if(!pay(adC?Math.round(sp.preco*PRECO_ADULTO):sp.preco))return;const f=makeFish(id,{idade:adC?sp.mat*rnd(1,1.15):sp.mat*rnd(.15,.25)});S.inv.ani.push(f);toast(sp.nome+' ('+(f.sexo==='M'?'♂':'♀')+') chegou numa caixa de transporte. Abra o Inventário e toque em Soltar.');save();return}
- if(sp.bio!==t.bio)return toast('Selecione um aquário '+BIO[sp.bio].toLowerCase()+' antes de comprar.');
- if(sp.minL>t.L)return toast(`${sp.nome} precisa de pelo menos ${sp.minL} L. Seu aquário tem ${t.L} L.`);
- const adF=COMPRA_AD;if(!pay(adF?Math.round(sp.preco*PRECO_ADULTO):sp.preco))return;const f=makeFish(id,{idade:adF?sp.mat*rnd(1,1.1):sp.mat*rnd(.2,.3)});S.inv.ani.push(f);
- toast(sp.nome+' ('+(f.sexo==='M'?'♂':'♀')+') foi para o inventário num saco. Abra o Inventário e toque em Aclimatar.');save()}
+// Lote 12: todo animal comprado vai para o Inventário › Animais, qualquer que seja o habitat aberto; de lá o jogador solta no habitat certo
+const HAB_N={palu:'paludário',misto:'ecossistema misto',bioma:'bioma vivo'};
+function ondeAnimal(sp){return sp.bio==='terra'?[...new Set((sp.hab||[]).map(h=>HAB_N[h]).filter(Boolean))].join(' ou ')||'paludário':sp.bio==='cobra'?'um terrário':'um aquário de '+BIO[sp.bio].toLowerCase()}
+function buyFish(id){const sp=SP[id],ad=COMPRA_AD&&!sp.pop&&!sp.colonia;if(!pay(ad?Math.round(sp.preco*PRECO_ADULTO):sp.preco))return;let f;
+ if(sp.bio==='terra'){f={sp:id,terra:1,ad:ad?1:0,sexo:''};if(sp.pop)f.n=sp.qtd||10;else if(!sp.colonia){const a=makeTerra(id,{idade:ad?sp.mat*1.05:sp.mat*rnd(.15,.25)});f.a=a;f.sexo=a.sexo}}
+ else f=makeFish(id,{idade:ad?sp.mat*rnd(1,1.1):sp.mat*rnd(.2,.3)});
+ S.inv.ani.push(f);const acao=sp.bio==='terra'||sp.bio==='cobra'?'Soltar':'Aclimatar';
+ toast(sp.nome+(f.sexo?' ('+(f.sexo==='M'?'♂':'♀')+')':'')+' foi para o Inventário › Animais. Para soltar: selecione '+(sp.bio==='terra'?'um '+ondeAnimal(sp):ondeAnimal(sp))+' nas abas do topo, abra o Inventário e toque em '+acao+'.');save()}
 function buyItem(id){const it=ITEM[id],t=tank();
  if(it.cat==='terrario'){if(lockOf('cobra'))return toast(lockOf('cobra'));
   if(it.grp==='rato'){if(!pay(it.preco))return;S.inv.ratos[it.rato]=(S.inv.ratos[it.rato]||0)+it.qtd;toast(it.nome+' na geladeira do armário ('+S.inv.ratos[it.rato]+').');save();return}
@@ -5433,7 +5513,7 @@ function buyItem(id){const it=ITEM[id],t=tank();
   if(it.grp==='terrario'){if((t.modelo||'horiz')!=='horiz')return toast('Este modelo de terrário tem tamanho fixo. Monte outro modelo em Quarto.');if(it.T<=t.L)return toast('Seu terrário já é deste tamanho ou maior.');if(!pay(it.preco))return;const oh=t.subH,ow=t.w,od=t.d,[w,d,h]=TDIMS[it.T];Object.assign(t,{L:it.T,w,d,h});t.subH=resampleHeights(t,oh,ow,od);
    for(const f of t.fish){f.x=Math.min(f.x,w-6);f.z=Math.min(f.z,d-6)}prog('upgrade',1);W.setTank(t);toast('Os animais mudaram para o terrário de '+it.T+' cm. Reposicione a decoração em Decorar.');save();return}
   if(!pay(it.preco))return;
-  if(it.slot){t.eq[it.slot]=id;if(it.slot==='aquecT'){t.aquecQuebrado=false;t.aquecFalha=S.min+rnd(10,15)*1440}prog('upgrade',1);toast(it.nome+' instalado.')}
+  if(it.slot){t.eq[it.slot]=id;if(it.slot==='aquecT'){t.aquecQuebrado=false;t.aquecFalha=S.min+rnd(20,40)*1440*CARE_DIV}prog('upgrade',1);toast(it.nome+' instalado.')}
   else if(it.sub){if(t.sub!==id){t.sub=id;W.setSubTexture(t);toast('Substrato trocado por '+it.nome+' (umidade base '+it.umid+'%). +'+SACO_L+' L para moldar com a Pá.')}else toast('+'+SACO_L+' L de '+it.nome+'.');t.subStock+=SACO_L}
   else{S.inv.deco.push({it:id,s:1,seed:Math.floor(Math.random()*1e5)});toast(it.nome+' foi para o inventário. Abra o Inventário e toque em Colocar.')}
   save();return}
@@ -5543,15 +5623,15 @@ function openInv(){openM('Inventário');const mb=$('#mb');mb.className='mbody on
  const t=tank(),bySp={};S.inv.ani.forEach((f,i)=>{(bySp[f.sp]=bySp[f.sp]||[]).push(i)});
  const tabs=`<div class="subtabs" style="margin-bottom:10px">${[['deco','Decoração e plantas ('+S.inv.deco.length+')'],['ani','Animais ('+S.inv.ani.length+')'],['arm','Geladeira e farmácia']].map(([k,n])=>`<button data-invtab="${k}" class="${invTab===k?'on':''}">${n}</button>`).join('')}</div>`;
  mb.innerHTML=`<div class="mlist">${tabs}${invTab==='deco'?invDecoHtml(t):invTab==='ani'?`<div class="sec" style="margin-top:0">Animais em sacos de transporte (${S.inv.ani.length})</div>
- <p class="mut" style="font-size:13px;margin-top:0">Répteis: toque em <b>Soltar</b> com o terrário selecionado (só um casal por terrário). Peixes: toque em <b>Aclimatar</b>: o saco boia no aquário por 1 min 30 s para igualar a temperatura. Depois toque no saco para soltar. Até 3 sacos ao mesmo tempo (${t.sacos.length}/3 agora).</p>
- ${Object.keys(bySp).length>0?`<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${Object.entries(bySp).filter(([sp,ix])=>ix.length>1).map(([sp,ix])=>`<button class="btn sm ghost" data-aclall="${sp}">${SP[sp].bio==='cobra'?'Soltar':'Aclimatar'} ${Math.min(SP[sp].bio==='cobra'?4:6,ix.length)} ${SP[sp].nome} juntos</button>`).join('')}</div>`:''}
- ${S.inv.ani.length?`<div class="grid">${S.inv.ani.map((f,i)=>{const sp=SP[f.sp],r=RAR[sp.rar];return`<div class="item"><canvas data-inv="${i}" width="460" height="220"></canvas><h3>${sp.nome} <span style="color:${f.sexo==='M'?'#5aa8ff':'#ff7ac0'}">${f.sexo==='M'?'♂':'♀'}</span></h3><div class="stats"><span class="tag" style="background:${r.c}">${r.n}</span><span>${f.sexo==='M'?'Macho':'Fêmea'}</span><span>${estag(f)}</span>${f.morph?`<span>${sp.morphs[f.morph].n}</span>`:''}</div><div class="row"><span class="price coin">${fmt(valor(f))}</span><span style="display:flex;gap:6px"><button class="btn sm ghost" data-sellinv="${i}">Vender</button><button class="btn sm" data-acl="${i}">${sp.bio==='cobra'?'Soltar':'Aclimatar'}</button></span></div></div>`}).join('')}</div>`:'<p class="mut">Nenhum animal esperando. Compre na Loja ou mande uma expedição de captura.</p>'}
+ <p class="mut" style="font-size:13px;margin-top:0">Tudo que você compra na Loja chega aqui. Primeiro selecione o habitat certo nas abas do topo. Répteis e bichos de paludário: toque em <b>Soltar</b>. Peixes: toque em <b>Aclimatar</b>: o saco boia no aquário por 1 min 30 s para igualar a temperatura. Depois toque no saco para soltar. Até 3 sacos ao mesmo tempo (${t.sacos.length}/3 agora).</p>
+ ${Object.keys(bySp).length>0?`<div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:10px">${Object.entries(bySp).filter(([sp,ix])=>ix.length>1).map(([sp,ix])=>`<button class="btn sm ghost" data-aclall="${sp}">${SP[sp].bio==='cobra'||SP[sp].bio==='terra'?'Soltar':'Aclimatar'} ${Math.min(SP[sp].bio==='cobra'?4:6,ix.length)} ${SP[sp].nome} juntos</button>`).join('')}</div>`:''}
+ ${S.inv.ani.length?`<div class="grid">${S.inv.ani.map((f,i)=>{const sp=SP[f.sp],r=RAR[sp.rar];if(f.terra)return`<div class="item"><canvas data-th="t:${f.sp}" width="460" height="220"></canvas><h3>${sp.nome}${f.n?' ×'+f.n:''} ${f.sexo?`<span style="color:${f.sexo==='M'?'#5aa8ff':'#ff7ac0'}">${f.sexo==='M'?'♂':'♀'}</span>`:''}</h3><div class="stats"><span class="tag" style="background:${r?r.c:'#567'}">${r?r.n:''}</span><span>${sp.colonia?'Rainha':sp.pop?'População':f.ad?'Adulto':'Filhote'}</span><span>vive em ${ondeAnimal(sp)}</span></div><div class="row"><span class="price coin">${fmt(Math.round(sp.preco*.6))}</span><span style="display:flex;gap:6px"><button class="btn sm ghost" data-sellterra="${i}">Vender</button><button class="btn sm" data-acl="${i}">Soltar</button></span></div></div>`;return`<div class="item"><canvas data-inv="${i}" width="460" height="220"></canvas><h3>${sp.nome} <span style="color:${f.sexo==='M'?'#5aa8ff':'#ff7ac0'}">${f.sexo==='M'?'♂':'♀'}</span></h3><div class="stats"><span class="tag" style="background:${r.c}">${r.n}</span><span>${f.sexo==='M'?'Macho':'Fêmea'}</span><span>${estag(f)}</span>${f.morph?`<span>${sp.morphs[f.morph].n}</span>`:''}</div><div class="row"><span class="price coin">${fmt(valor(f))}</span><span style="display:flex;gap:6px"><button class="btn sm ghost" data-sellinv="${i}">Vender</button><button class="btn sm" data-acl="${i}">${sp.bio==='cobra'?'Soltar':'Aclimatar'}</button></span></div></div>`}).join('')}</div>`:'<p class="mut">Nenhum animal esperando. Compre na Loja ou mande uma expedição de captura.</p>'}
 `:` <div class="sec">Freezer (ratos)</div><p class="mut" style="margin-top:0">${['p','m','g'].map(k=>S.inv.ratos[k]+' '+RATO_N[k]).join(' · ')}</p>
  <div class="sec">Farmácia</div>${meds.length?meds.map(id=>`<div class="box">${ITEM[id].nome} <span class="mut">×${S.inv.med[id]} doses</span></div>`).join(''):'<p class="mut">Sem remédios.</p>'}`}</div>`;
  drawThumbs(mb);mb.querySelectorAll('canvas[data-inv]').forEach(cvs=>{const f=S.inv.ani[+cvs.dataset.inv],c=cvs.getContext('2d');c.translate(230,110);fishSide(c,f,thumbL(SP[f.sp],240),0)})}
 $('#mb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||$('#mt').textContent!=='Inventário')return;
  if(b.dataset.invtab){invTab=b.dataset.invtab;openInv();return}
- if(b.dataset.arrumar){closeM();if(b.dataset.arrumar==='pa'){enterMode('pa');return}enterMode('deco');if(b.dataset.arrumar==='poda'){decoTool='poda';renderDeco()}return}
+ if(b.dataset.arrumar){closeM();irPara(b.dataset.arrumar==='pa'?'pa':b.dataset.arrumar==='poda'?'poda':'obj');return}
  if(b.dataset.colocar){const g=invGroups().find(x=>x.k===b.dataset.colocar);if(!g)return;closeM();enterMode('deco');placeId=g.k;renderDeco();toast('Toque no chão do habitat para colocar '+ITEM[g.d.it].nome+'.');return}
  if(b.dataset.vendinv){const g=invGroups().find(x=>x.k===b.dataset.vendinv);if(!g)return;const d=S.inv.deco.splice(g.idx[0],1)[0];toast(venderPlanta(ITEM[d.it],d));hud();save();openInv()}});
 function acl(idx){const n=S.inv.ani.length,m=aclimatar(tank(),idx);toast(m);if(S.inv.ani.length<n){closeM();if(mode)exitMode()}else openInv();save()}
@@ -5708,7 +5788,7 @@ function ecoExtra(t){const c=t.col,fr=t.deco.filter(d=>ITEM[d.it]&&ITEM[d.it].fr
  if(t.deco.some(d=>d.it==='comedouro')||t.terra.some(a=>SP[a.sp].tipo==='ave'))h+=`<div class="sec">Aves</div><div class="box"><div class="par"><span>Sementes no comedouro</span><b>${Math.round(t.sementes||0)}</b></div><div class="acts2" style="margin-top:6px"><button class="btn sm ghost" data-pal="sementes">Repor sementes (10)</button></div></div>`;
  if(t.terra.some(a=>a.doencaT&&!(a.doencaT.trat>0)))h+=`<div class="box"><button class="btn sm" data-pal="tratarT">Tratar os doentes</button></div>`;
  return h}
-function animalExtra(a){const sp=SP[a.sp],v=vidaDe(sp)*vidaK(a);return` · ${Math.round(a.idade)} de ~${Math.round(v)} dias de vida${a.velho?' · <b style="color:var(--warn)">idoso</b>':''}${a.doencaT?` · <b style="color:var(--bad)">${DOEN_T[a.doencaT.id].n}${a.doencaT.trat>0?' (em tratamento)':''}</b>`:''}`}
+function animalExtra(a){const sp=SP[a.sp],v=vidaDe(sp)*vidaK(a);const dr=idadeReal(a),fx=d=>d>=365?(d/365).toFixed(d>=3650?0:1).replace('.',',')+' anos':d>=60?Math.round(d/30)+' meses':Math.round(d)+' dias';return` · vive ~${fx(v)} (dias reais), tem ${fx(dr)}${a.velho?' · <b style="color:var(--warn)">idoso</b>':''}${a.doencaT?` · <b style="color:var(--bad)">${DOEN_T[a.doencaT.id].n}${a.doencaT.trat>0?' (em tratamento)':''}</b>`:''}`}
 // lote 7: clima (termo-higrômetro, aquecimento e chuva) no painel do paludário
 {const _ee=ecoExtra;ecoExtra=function(t){return _ee(t)+(typeof climaBox==='function'?climaBox(t):'')}}
 </script><script>/* lote 8: itens de terrário e paludário (substratos, drenagem, plantas de terra, epífitas, de margem e flutuantes),
@@ -6007,20 +6087,20 @@ function fitsTank(it,t){if(!it)return false;
 // crescimento: depois de adulta a planta continua crescendo (ex) e, sem poda, toma conta do lugar
 function crescer9(t,h,off){if(!t.deco)return;
  for(const d of t.deco){const it=ITEM[d.it];if(!it||it.cat!=='flora'||it.tipo==='carpet')continue;
-  if((d.g??0)>=.995)d.ex=Math.min(.7,(d.ex||0)+taxaG(it)*.5*h);
-  if(d.podas&&d.podaDia!==Math.floor(S.min/1440)){d.podas=0}
+  if((d.g??0)>=.995)d.ex=Math.min(.7,(d.ex||0)+taxaG(it)*.5*h/CARE_DIV); // passa do tamanho em dias reais
+  if(d.podas&&d.podaDia!==Math.floor(S.min/1440/CARE_DIV)){d.podas=0}
   if((d.ex||0)>.35){const r=(it.tipo==='arvore'?26:14)*(1+d.ex);
    for(const o of t.deco){if(o===d)continue;const io=ITEM[o.it];if(!io||io.cat!=='flora'||io.tipo==='arvore')continue;
     if(Math.hypot((o.x-d.x)*t.w,(o.z-d.z)*t.d)<r)o.g=Math.max(.12,(o.g??.6)-.004*h*d.ex)}
-   if(!d.avisou&&!off){d.avisou=1;onToast(it.nome+' está tomando conta de '+t.nome+' e abafando as vizinhas. Pode com a tesoura (Inventário › Arrumar › Tesoura).')}}
+   if(!d.avisou&&!off){d.avisou=1;onToast(it.nome+' está tomando conta de '+t.nome+' e abafando as vizinhas. Pode com a tesoura: toque em Montar › Tesoura.')}}
   else if((d.ex||0)<.2)d.avisou=0}}
 {const _s=sim;sim=function(dt,off){_s(dt,off);const h=dt*GMIN/60;for(const t of S.tanks)crescer9(t,h,off)}}
 
-// poda: cada toque corta um pouco. Limites: no máximo 3 cortes por planta por dia de jogo e nunca abaixo de 70% do tamanho adulto
+// poda: cada toque corta um pouco. Limites: no máximo 3 cortes por planta por dia real e nunca abaixo de 70% do tamanho adulto
 function podar(t,d){const it=ITEM[d.it];if(!it||it.cat!=='flora')return'A tesoura é para plantas.';
  if(it.tipo==='carpet')return'Tapete se apara sozinho com a manutenção.';
- const dia=Math.floor(S.min/1440);if(d.podaDia!==dia){d.podaDia=dia;d.podas=0}
- if(d.podas>=3)return'Já podou '+it.nome+' 3 vezes hoje. Deixe a planta se recuperar até amanhã (no jogo).';
+ const dia=Math.floor(S.min/1440/CARE_DIV);if(d.podaDia!==dia){d.podaDia=dia;d.podas=0}
+ if(d.podas>=3)return'Já podou '+it.nome+' 3 vezes hoje. Deixe a planta se recuperar até amanhã.';
  const ex=d.ex||0,g=d.g??.6;
  if(ex<=.02&&g<.99)return it.nome+' ainda é '+(g<.65?'muda':'jovem')+': não precisa de poda. Deixe crescer.';
  if(ex<=.02&&g<=.7)return'Limite de poda: cortar mais deixaria '+it.nome+' feia e fraca.';
@@ -6097,11 +6177,11 @@ function simColonia(t,h,off){const c=colV2(t),fd=temFormig(t);if(!c)return;c.ida
  // consumo: larvas comem proteína (carne, ração, fungo); operárias e rainha comem açúcar (fruta, mel, ração)
  const nl=c.larvas.length;let pro=nl*.003*h;for(const k of['carne','racao']){const q=Math.min(d[k],pro);d[k]-=q;pro-=q}if(pro>0){const q=Math.min(c.fungo,pro*2);c.fungo-=q;pro-=q/2}
  let acu=(c.oper*.0008+(c.rainha?.002:0))*h;for(const k of['mel','fruta','racao']){const q=Math.min(d[k],acu);d[k]-=q;acu-=q}
- const faltou=pro>1e-4||acu>1e-4;c.fome=clamp(c.fome+(faltou&&c.oper>0?h*2.5:-h*3),0,100);
+ const faltou=pro>1e-4||acu>1e-4;c.fome=clamp(c.fome+(faltou&&c.oper>0?h/CARE_DIV*2.5:-h*3),0,100); // fome da colônia em horas reais
  for(const k of['carne','fruta','racao','mel']){const p=d[k]*.003*h;d[k]-=p;c.lixo+=p}
  // rainha: 1 ovo a cada 3 minutos reais; no começo usa a reserva do próprio corpo (fundação claustral)
  const rq=c.rainha;
- if(rq){rq.idade+=h/24;if(rq.idade>vidaDe(SP.camponotus)){c.rainha=null;if(!off)onToast('A rainha das formigas de '+t.nome+' morreu de velhice. Sem rainha a colônia vai diminuindo.')}}
+ if(rq){rq.idade+=h/24;if(rq.idade/CARE_DIV>vidaDe(SP.camponotus)){c.rainha=null;if(!off)onToast('A rainha das formigas de '+t.nome+' morreu de velhice. Sem rainha a colônia vai diminuindo.')}}
  if(!c.entrou&&c.idade>.025)c.entrou=1;
  if(c.rainha&&c.entrou){let guard=0;while(c.prox<=S.min&&guard++<400){const lim=Math.min(140,10+c.oper*1.6),brood=c.ovos.length+c.larvas.length+c.pupas.length;
    if(brood<lim){if(c.rainha.reserva>0){c.rainha.reserva--;c.ovos.push({p:(S.min-c.prox)/60});c.nasc++;c.semComida=0}
@@ -6316,7 +6396,7 @@ function tapeteIcon(c,it){const P=it.p3,R=srand(it.id.length*7+3);c.save();
 {const _ps=plantShape;plantShape=function(c,d,it,...r){if(it&&it.p3&&it.p3.m==='tapete')return tapeteIcon(c,it);return _ps(c,d,it,...r)}}
 
 /* ---------- versão do jogo e cópia na nuvem com confirmação ---------- */
-const VERSAO='Lote 11.2 (20/12/2026)';
+const VERSAO='Lote 12 (20/12/2026)';
 function cloudSave(force){if(!CLOUD.db||!S||!S.nome)return;const now=Date.now();if(!force&&now-CLOUD.last<30000)return;CLOUD.last=now;
  try{const p=cloudDoc().set({ts:S.ts||now,nome:S.nome,ver:VERSAO,json:JSON.stringify(S)});if(p&&p.then)p.then(()=>{CLOUD.okAt=Date.now();CLOUD.erro=0},()=>{CLOUD.erro=1});else CLOUD.okAt=now}catch(e){CLOUD.erro=1}}
 // ao abrir uma versão nova, avisa que o jogo foi atualizado e que o progresso continua
@@ -6351,6 +6431,19 @@ function renderConfig(){if(document.querySelector('#mt').textContent!=='Configur
  mb.querySelectorAll('[data-cfg]').forEach(b=>b.onclick=()=>{const v=b.dataset.cfg;if(v==='radio')return openRadio();AUD.unlock&&AUD.unlock();AUD[v]();setTimeout(renderConfig,80)});
  q('#cfgInf').onclick=()=>{if(S.inf){S.inf=false;S.testeOff=true;S.coins=Math.max(S.coins>=INF_COINS?5000:S.coins,0);toast('Modo teste desligado. Você ficou com '+fmt(S.coins)+' moedas.')}else{S.testeOff=false;modoTeste(true);toast('Modo teste ligado: moedas infinitas e nível liberado.')}hud();save();renderConfig()}}
 document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#bCfg'))openConfig()});
+
+/* ---------- Lote 12: soltar bichos de terra que estão no inventário ---------- */
+function soltarTerraInv(t,f){const sp=SP[f.sp],onde=[...new Set((sp.hab||[]).map(h=>({palu:'paludário',misto:'ecossistema misto',bioma:'bioma vivo'})[h]).filter(Boolean))].join(' ou ');
+ if(!isPalu(t))return{err:1,txt:sp.nome+' vive em '+onde+'. Selecione um nas abas do topo e toque em Soltar de novo.'};
+ if(!(sp.hab||[]).includes(t.palu))return{err:1,txt:sp.nome+' não vive aqui: só em '+onde+'.'};
+ if(sp.colonia){if(t.col)return{err:1,txt:'Este habitat já tem uma colônia com rainha.'};const c=S.coins;S.coins=1e12;const r=comprarTerra(t,f.sp);S.coins=c;return{txt:r}}
+ if(sp.pop){const n=f.n||sp.qtd||10;soltarPop(t,f.sp,n);prog('soltar',1);addXP(4);return{txt:n+' '+sp.nome.split(' (')[0].toLowerCase()+' soltos em '+t.nome+'.'}}
+ if(t.terra.filter(a=>a.sp===f.sp).length>=(sp.maxN||4))return{err:1,txt:'Já tem '+sp.nome.toLowerCase()+' demais aqui ('+(sp.maxN||4)+' no máximo).'};
+ const a=f.a||makeTerra(f.sp,{idade:sp.mat*.3});t.terra.push(a);prog('soltar',1);addXP(6);
+ return{txt:sp.nome+' ('+(a.sexo==='M'?'♂':'♀')+') foi solto em '+t.nome+'.'+(f.ad?' Ele já procura um esconderijo.':' Fica adulto em '+sp.mat+' dias de jogo.')}}
+{const _a=aclimatar;aclimatar=function(t,idx){const fs=idx.map(i=>S.inv.ani[i]).filter(Boolean);if(!fs.length||!fs[0].terra)return _a(t,idx.filter(i=>S.inv.ani[i]&&!S.inv.ani[i].terra));
+ let msg='',ok=0;for(const f of fs){if(!f.terra)continue;const m=soltarTerraInv(t,f);if(m.err){if(!ok)msg=m.txt;break}S.inv.ani.splice(S.inv.ani.indexOf(f),1);ok++;msg=m.txt}
+ if(ok>1)msg=ok+'× '+SP[fs[0].sp].nome+' soltos em '+t.nome+'.';return msg}}
 </script>
 </body>
 </html>
