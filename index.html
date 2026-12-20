@@ -186,7 +186,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--cy);heig
    <input id="pname" maxlength="24" placeholder="Ex.: Marina" required>
    <label for="tname">Nome do seu primeiro aquário</label>
    <input id="tname" maxlength="28" placeholder="Ex.: Igarapé do quarto">
-   <label class="chk"><input type="checkbox" id="infChk"> Modo teste: dinheiro e nível infinitos</label>
+   <label class="chk"><input type="checkbox" id="infChk" checked> Modo teste: moedas infinitas e nível 30 (desligue em Configurações quando quiser)</label>
    <button class="btn" type="submit">Entrar no jogo</button>
   </div>
   <div class="note">Protótipo: o progresso fica salvo neste aparelho e, quando aberto pelo link do Claude, também numa cópia na nuvem da sua conta. Faça backup em Menu › Salvar e backup.</div>
@@ -201,6 +201,7 @@ input[type=range]{padding:0;border:0;background:none;accent-color:var(--cy);heig
   <div class="pill clock" id="clock"></div>
   <span class="sp"></span>
   <button class="pill ico" id="bBell" aria-label="Avisos"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg><span class="badge" id="badge" hidden>0</span></button>
+  <button class="pill ico" id="bCfg" aria-label="Configurações"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
   <button class="pill ico" id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
  </div>
  <div class="tanks" id="tanks"></div>
@@ -1934,7 +1935,7 @@ function alertsCobra(t){const a=[],w=t.w_,ad=adultos(t);
 /* ---------- modo teste: dinheiro e nível infinitos ---------- */
 const INF_COINS=999999999;
 {const _pg=pagar;pagar=function(v){if(S&&S.inf)return true;return _pg(v)}}
-function modoTeste(on){S.inf=!!on;if(on){S.coins=INF_COINS;for(const f of [...S.tanks.filter(t=>t.bio==='cobra').flatMap(t=>t.fish),...S.inv.ani.filter(f=>SP[f.sp]&&SP[f.sp].bio==='cobra')])if(!f.prazo&&!f.filhote&&f.idade<SP[f.sp].mat)f.idade=SP[f.sp].mat;if(S.lvl<99){S.lvl=99;S.xp=0}}}
+function modoTeste(on){S.inf=!!on;if(on){S.coins=INF_COINS;for(const f of [...S.tanks.filter(t=>t.bio==='cobra').flatMap(t=>t.fish),...S.inv.ani.filter(f=>SP[f.sp]&&SP[f.sp].bio==='cobra')])if(!f.prazo&&!f.filhote&&f.idade<SP[f.sp].mat)f.idade=SP[f.sp].mat;if(S.lvl<30){S.lvl=30;S.xp=0}}}
 
 /* ---------- saves antigos e laço global ---------- */
 {const _n=normalize;normalize=function(s){_n(s);s.chocs=s.chocs||[];
@@ -1944,7 +1945,7 @@ function modoTeste(on){S.inf=!!on;if(on){S.coins=INF_COINS;for(const f of [...S.
  if(!s.layout){const racks=new Set();let n=0;for(const t of s.tanks){if(t.bio==='cobra'){if(!racks.has(t.rack)){racks.add(t.rack);n++}}else n++}s.espacos=Math.max(ESP.base,n)}
  if(s.espacos==null){const racks=new Set();let n=0;for(const t of s.tanks){if(t.bio==='cobra'){if(!racks.has(t.rack)){racks.add(t.rack);n++}}else n++}s.espacos=Math.max(ESP.base,n)}
  layoutSync(s);return s}}
-{const _s=sim;sim=function(dt,off){_s(dt,off);if(S.chocs)chocTick(off);if(S.inf){S.coins=INF_COINS;if(S.lvl<99)S.lvl=99}}}
+{const _s=sim;sim=function(dt,off){_s(dt,off);if(S.chocs)chocTick(off);if(S.inf){S.coins=INF_COINS;if(S.lvl<30)S.lvl=30}}}
 
 /* ---------- cópia do save na nuvem (quando o jogo roda como artefato do Claude) ---------- */
 const CLOUD={db:null,uid:null,last:0,ready:null};
@@ -4947,7 +4948,7 @@ function allAlerts(){const a=S.tanks.flatMap(t=>alerts(t).map(a=>({...a,t})));
  if(S.inv.ani.length)a.push({lv:'info',txt:S.inv.ani.length+' animal(is) no inventário esperando aclimatação.',act:'inv',bt:'Aclimatar',t:tank()});
  if(S.cesta.length)a.push({lv:'warn',txt:S.cesta.length+' animal(is) na cesta da rede.',act:'rede',bt:'Ver cesta',t:tank()});return a}
 function dockLabels(){const c=tank().bio==='cobra';$('#dArm').lastChild.nodeValue=c?'Geladeira':'Armário';$('#dNet').lastChild.nodeValue=c?'Gancho':'Rede'}
-function hud(){$('#money').textContent=S.inf?'∞':fmt(S.coins);$('#inc').textContent='+'+fmt(incomeRate())+'/min';$('#lvl').textContent=S.inf?'Nv ∞':'Nv '+S.lvl;$('#xpb').style.width=(S.xp/(S.lvl*60)*100)+'%';
+function hud(){$('#money').textContent=S.inf?'∞':fmt(S.coins);$('#inc').textContent='+'+fmt(incomeRate())+'/min';$('#lvl').textContent='Nv '+S.lvl;$('#xpb').style.width=(S.xp/(S.lvl*60)*100)+'%';
  const d=Math.floor(S.min/1440)+1,h=Math.floor(S.min/60)%24,m=Math.floor(S.min)%60;$('#clock').textContent=`Dia ${d} · ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`;
  const n=allAlerts().length;$('#badge').hidden=!n;$('#badge').textContent=n}
 function renderTanks(){dockLabels();
@@ -5584,6 +5585,7 @@ function cancelAd(i){const l=S.mkt.list.splice(i,1)[0];if(l){S.inv.ani.push(l.f)
 /* ---------- menu ---------- */
 $('#bMenu').onclick=()=>{openM('Menu',esc(S.nome));const mb=$('#mb');mb.className='mbody one';
  mb.innerHTML=`<div class="mlist"><div class="menu">
+ <button data-menu="config"><span><b>Configurações</b><small>Música (ligar, desligar e volume), efeitos e modo teste</small></span>›</button>
  <button data-menu="cap"><span><b>Captura</b><small>Expedições de peixes em 3 níveis e busca de répteis</small></span>›</button>
  <button data-menu="inv"><span><b>Inventário</b><small>Animais, decoração e remédios</small></span>›</button>
  <button data-menu="quarto"><span><b>Quarto</b><small>Posição de cada habitat, ampliar, novos aquários e terrários</small></span>›</button>
@@ -5593,7 +5595,7 @@ $('#bMenu').onclick=()=>{openM('Menu',esc(S.nome));const mb=$('#mb');mb.classNam
  <button data-menu="social"><span><b>Amigos e ranking</b><small>Visitar aquários, ranking por beleza e coleção</small></span><span class="soon">Servidor</span></button>
  <button data-menu="mkt"><span><b>Mercado</b><small>Seus anúncios, taxa e limites</small></span><span class="soon">Compradores simulados</span></button>
  <button data-menu="out"><span><b>Sair</b><small>Volta para a tela de entrada</small></span>›</button></div></div>`};
-function menuAct(a){if(a==='mkt')openMkt();if(a==='quarto')openQuarto();if(a==='radio')openRadio();if(a==='save')openSave();if(a==='cap')openCap();if(a==='inv')invEntrar();if(a==='mis'){closeM();sideTab='mis';openSheet()}if(a==='out'){save();location.reload()}
+function menuAct(a){if(a==='config')return openConfig();if(a==='mkt')openMkt();if(a==='quarto')openQuarto();if(a==='radio')openRadio();if(a==='save')openSave();if(a==='cap')openCap();if(a==='inv')invEntrar();if(a==='mis'){closeM();sideTab='mis';openSheet()}if(a==='out'){save();location.reload()}
  if(a==='social'){const mb=$('#mb');$('#mt').textContent='Amigos, ranking e mercado';mb.innerHTML=`<div class="mlist" style="max-width:640px"><p>Estas telas dependem do servidor do jogo (contas, nuvem e transações entre jogadores). O plano:</p>
  <div class="box"><b>Amigos</b><p class="mut" style="margin:4px 0 0">Adicionar por código, visitar o aquário 3D do amigo, deixar uma curtida que dá bônus de visitação.</p></div>
  <div class="box"><b>Ranking</b><p class="mut" style="margin:4px 0 0">Semanal por beleza do aquário, valor da coleção e espécies raras. Ligas por nível.</p></div>
@@ -6314,12 +6316,41 @@ function tapeteIcon(c,it){const P=it.p3,R=srand(it.id.length*7+3);c.save();
 {const _ps=plantShape;plantShape=function(c,d,it,...r){if(it&&it.p3&&it.p3.m==='tapete')return tapeteIcon(c,it);return _ps(c,d,it,...r)}}
 
 /* ---------- versão do jogo e cópia na nuvem com confirmação ---------- */
-const VERSAO='Lote 11 (20/12/2026)';
+const VERSAO='Lote 11.1 (20/12/2026)';
 function cloudSave(force){if(!CLOUD.db||!S||!S.nome)return;const now=Date.now();if(!force&&now-CLOUD.last<30000)return;CLOUD.last=now;
  try{const p=cloudDoc().set({ts:S.ts||now,nome:S.nome,ver:VERSAO,json:JSON.stringify(S)});if(p&&p.then)p.then(()=>{CLOUD.okAt=Date.now();CLOUD.erro=0},()=>{CLOUD.erro=1});else CLOUD.okAt=now}catch(e){CLOUD.erro=1}}
 // ao abrir uma versão nova, avisa que o jogo foi atualizado e que o progresso continua
 (function verCheck(){if(typeof S==='undefined'||!S||!S.nome||document.querySelector('#app').hidden)return setTimeout(verCheck,1500);
  if(S.ver&&S.ver!==VERSAO)toast('O jogo foi atualizado para a versão '+VERSAO+'. Seu progresso continua salvo.');S.ver=VERSAO;save()})();
+
+/* ---------- configurações: música ligada/desligada, volume da música e dos efeitos, modo teste ---------- */
+function openConfig(){openM('Configurações','Som e jogo');renderConfig()}
+function renderConfig(){if(document.querySelector('#mt').textContent!=='Configurações')return;const st=AUD.state(),mb=document.querySelector('#mb');mb.className='mbody one';
+ const pc=v=>Math.round(v*100)+'%';
+ mb.innerHTML=`<div class="mlist" style="max-width:560px">
+ <div class="sec">Música</div><div class="box">
+  <div class="row" style="justify-content:space-between;align-items:center"><span><b>Música de fundo</b><br><span class="mut" style="font-size:12px">${st.playing?'Tocando: '+esc(AUD.TRACKS[st.cur].n):'Desligada'}</span></span>
+   <button class="btn sm${st.playing?' ghost':''}" id="cfgMus">${st.playing?'Desligar':'Ligar'}</button></div>
+  <label style="margin-top:12px;display:block">Volume da música <b id="cfgMv">${pc(st.mus)}</b></label>
+  <div class="row" style="gap:8px;align-items:center"><button class="btn sm ghost" data-cv="mus:-">−</button><input type="range" id="cfgM" min="0" max="1" step=".05" value="${st.mus}" style="flex:1"><button class="btn sm ghost" data-cv="mus:+">+</button></div>
+  <div class="row" style="gap:8px;margin-top:8px"><button class="btn sm ghost" data-cfg="prev">⏮ Anterior</button><button class="btn sm ghost" data-cfg="next">Próxima ⏭</button><button class="btn sm ghost" data-cfg="radio">Escolher música</button></div></div>
+ <div class="sec">Efeitos e sons do ambiente</div><div class="box">
+  <label style="display:block">Volume dos efeitos <b id="cfgFv">${pc(st.fx)}</b></label>
+  <div class="row" style="gap:8px;align-items:center"><button class="btn sm ghost" data-cv="fx:-">−</button><input type="range" id="cfgF" min="0" max="1" step=".05" value="${st.fx}" style="flex:1"><button class="btn sm ghost" data-cv="fx:+">+</button></div>
+  <button class="btn sm ghost" id="cfgFx0" style="margin-top:8px">${st.fx>0?'Silenciar efeitos':'Ligar efeitos'}</button>
+  <p class="mut" style="font-size:12px;margin:6px 0 0">No iPhone, se não ouvir nada, confira o volume do aparelho e a chave de silencioso.</p></div>
+ <div class="sec">Jogo</div><div class="box"><div class="par"><span>Modo teste (moedas infinitas e nível 30)</span><b>${S.inf?'ligado':'desligado'}</b></div>
+  <button class="btn sm ghost" id="cfgInf" style="margin-top:6px">${S.inf?'Desligar modo teste':'Ligar modo teste'}</button>
+  <div class="par" style="margin-top:8px"><span>Versão do jogo</span><b>${VERSAO}</b></div></div></div>`;
+ const q=s=>mb.querySelector(s);
+ q('#cfgMus').onclick=()=>{AUD.unlock&&AUD.unlock();if(AUD.state().playing)AUD.stop();else AUD.play(AUD.state().cur);setTimeout(renderConfig,80)};
+ const vol=(k,v)=>{v=Math.max(0,Math.min(1,Math.round(v*20)/20));AUD.setVol(k,v);q(k==='mus'?'#cfgM':'#cfgF').value=v;q(k==='mus'?'#cfgMv':'#cfgFv').textContent=pc(v)};
+ q('#cfgM').oninput=e=>vol('mus',+e.target.value);q('#cfgF').oninput=e=>vol('fx',+e.target.value);
+ mb.querySelectorAll('[data-cv]').forEach(b=>b.onclick=()=>{const[k,d]=b.dataset.cv.split(':');vol(k,AUD.state()[k]+(d==='+'?.1:-.1))});
+ q('#cfgFx0').onclick=()=>{const f=AUD.state().fx;if(f>0){window._fxAnt=f;vol('fx',0)}else vol('fx',window._fxAnt||.8);renderConfig()};
+ mb.querySelectorAll('[data-cfg]').forEach(b=>b.onclick=()=>{const v=b.dataset.cfg;if(v==='radio')return openRadio();AUD.unlock&&AUD.unlock();AUD[v]();setTimeout(renderConfig,80)});
+ q('#cfgInf').onclick=()=>{if(S.inf){S.inf=false;S.coins=Math.max(S.coins>=INF_COINS?5000:S.coins,0);toast('Modo teste desligado. Você ficou com '+fmt(S.coins)+' moedas.')}else{modoTeste(true);toast('Modo teste ligado: moedas infinitas e nível liberado.')}hud();save();renderConfig()}}
+document.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('#bCfg'))openConfig()});
 </script>
 </body>
 </html>
