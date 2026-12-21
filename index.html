@@ -1669,7 +1669,7 @@ const RATO_N={p:'camundongo pequeno',m:'rato médio',g:'rato grande'};
 const ratoDe=f=>{const sp=SP[f.sp],g=growth(f);return g<.5?'p':g<.8&&sp.come==='g'?'m':sp.come};
 const temItem=(t,k)=>t.deco.some(d=>ITEM[d.it]&&ITEM[d.it][k]);
 function umidAlvo(t){let u=(ITEM[t.sub]&&ITEM[t.sub].umid)||50;for(const d of t.deco){const it=ITEM[d.it];if(it&&it.umid)u+=it.umid}return Math.min(95,u)}
-function simCobra(t,h,gm,offline,hcR){hcR=hcR??h/CARE_DIV;const w=t.w_,hc=t.aquecQuebrado?null:eqOf(t,'aquecT'),uvb=(eqOf(t,'luzT')||{}).tier===2;
+function simCobra(t,h,gm,offline,hcR){hcR=hcR??h/CARE_DIV;const w=t.w_,hc=t.aquecQuebrado?null:eqOf(t,'aquecT'),uvb=((eqOf(t,'luzT')||{}).tier||0)>=2;
  if(w.umid==null)w.umid=50;
  const alvo=hc?(hc.cap>=t.w?30:24+6*hc.cap/t.w)+(hc.tier===1?Math.sin(S.min/90)*1.5:0):21;w.temp+=(alvo-w.temp)*.1*h;
  w.umid+=(umidAlvo(t)-w.umid)*.08*h;
@@ -1894,7 +1894,7 @@ function chuvaAgenda(t,gm,offline){if(!eqOf(t,'chuvaT')||!t.chuvaProg)return;con
  for(const hh of CHUVA_H[t.chuvaProg]||[]){const k=Math.floor((a-hh)/24),k2=Math.floor((b-hh)/24);if(k2>k){if(offline)t.molhado=1;else{t.chuvaAte=Date.now()+60000;onToast('Começou a chuva programada em '+t.nome+'.')}}}}
 function actChuva(t){if(!eqOf(t,'chuvaT'))return'Instale o sistema de chuva (Loja › Terrário › Chuva).';if(Date.now()<(t.chuvaAte||0))return'Já está chovendo.';t.chuvaAte=Date.now()+60000;addXP(1);return'Chuva ligada por 1 minuto.'}
 const chovendo=t=>Date.now()<(t.chuvaAte||0);
-function simCobra(t,h,gm,offline){const hR=h/CARE_DIV,w=t.w_,hc=t.aquecQuebrado?null:eqOf(t,'aquecT'),uvb=(eqOf(t,'luzT')||{}).tier===2;
+function simCobra(t,h,gm,offline){const hR=h/CARE_DIV,w=t.w_,hc=t.aquecQuebrado?null:eqOf(t,'aquecT'),uvb=((eqOf(t,'luzT')||{}).tier||0)>=2;
  if(w.umid==null)w.umid=50;
  chuvaAgenda(t,gm,offline);
  if(chovendo(t)){t.molhado=1;w.umid+=(96-w.umid)*Math.min(1,.6*h)}else t.molhado=Math.max(0,(t.molhado||0)-h/3);
@@ -1971,7 +1971,7 @@ function alertsCobra(t){const a=[],w=t.w_,ad=adultos(t);
  const sps=new Set(ad.map(f=>f.sp));
  for(const id of sps){const sp=SP[id];if(w.temp<sp.temp[0]-1){a.push({lv:'warn',txt:'Frio demais para '+sp.nome+' ('+w.temp.toFixed(1)+' °C, ideal '+sp.temp[0]+'–'+sp.temp[1]+').',act:'shop:terrario',bt:'Upgrade'});break}}
  for(const id of sps){const sp=SP[id];if(w.umid<sp.umid[0]-10||w.umid>sp.umid[1]+12){a.push({lv:'warn',txt:'Umidade de '+Math.round(w.umid)+'% fora do ideal de '+sp.nome+' ('+sp.umid[0]+'–'+sp.umid[1]+'%).'+(eqOf(t,'chuvaT')?' Ajuste a chuva.':' Troque o substrato, use caverna úmida ou instale a chuva.'),act:'shop:terrario',bt:'Ver'});break}}
- for(const id of sps){const sp=SP[id];if(sp.uvb&&(eqOf(t,'luzT')||{}).tier!==2){a.push({lv:'warn',txt:sp.nome+' precisa de luz UVB.',act:'shop:terrario',bt:'Comprar'});break}}
+ for(const id of sps){const sp=SP[id];if(sp.uvb&&((eqOf(t,'luzT')||{}).tier||0)<2){a.push({lv:'warn',txt:sp.nome+' precisa de luz UVB.',act:'shop:terrario',bt:'Comprar'});break}}
  for(const id of sps){const sp=SP[id];if(sp.minH&&t.h<sp.minH){a.push({lv:'warn',txt:sp.nome+' precisa de um terrário alto ('+sp.minH+' cm): use o modelo vertical.',act:'',bt:''});break}}
  if(ad.length&&!temItem(t,'bebe'))a.push({lv:'bad',txt:'Sem bebedouro ou cascata: os animais desidratam.',act:'shop:terrario',bt:'Comprar'});
  if(ad.some(f=>!SP[f.sp].arbor)&&!temToca(t))a.push({lv:'warn',txt:'Sem toca: os animais ficam estressados.',act:'shop:terrario',bt:'Comprar'});
@@ -3711,7 +3711,7 @@ function setTerr(t){const root=G.root,{w,d,h}=t,mod=t.modelo||'horiz';placeRoom(
  if(!G.cascAmb)G.cascAmb=0;syncDeco(t);view(curView,true)}
 
 // aquecimento: placa embaixo ou lâmpada cerâmica/painel em cima, sempre do lado esquerdo (lado quente)
-function syncHeat(t,time){const it=eqOf(t,'aquecT'),uvb=(eqOf(t,'luzT')||{}).tier===2,sig=(it?it.id:'')+uvb;
+function syncHeat(t,time){const it=eqOf(t,'aquecT'),uvb=((eqOf(t,'luzT')||{}).tier||0)>=2,sig=(it?it.id:'')+uvb;
  if(sig!==G.heatSig){G.heatSig=sig;G.heat.clear();G.heatGlow=null;G.heatL=null;G.heatPlate=false;const{w,d,h}=t;
   if(uvb){const tb=new T.Mesh(new T.CylinderGeometry(.9,.9,w*.6,10),new T.MeshBasicMaterial({color:'#c8b8ff'}));tb.rotation.z=Math.PI/2;tb.position.set(w*.1,BASE+h+.9,-d*.15+5);G.heat.add(tb);G.uvb=tb}else G.uvb=null;
   if(it){const x=-w/2+Math.min(22,w*.2);
@@ -4754,14 +4754,14 @@ function agoraDe(a){if(!G.critM)return'';const c=G.critM.get(a);if(!c)return'';r
 const VENTO={uT:MOLE.uT,uF:{value:1}};
 // material com vento: a curva cresce com o quadrado da altura dentro da lâmina; rajadas passam como ondas pelo terrário
 function ventoMat(m,amp){m.onBeforeCompile=sh=>{sh.uniforms.uHits=MOLE.uH;sh.uniforms.uMT=VENTO.uT;sh.uniforms.uVF=VENTO.uF;
-  sh.vertexShader='uniform vec4 uHits[10];\nuniform float uMT;\nuniform float uVF;\n'+sh.vertexShader.replace('#include <project_vertex>',`
-  float kk=clamp(transformed.y,0.0,1.3);kk=kk*kk;
+  sh.vertexShader='uniform vec4 uHits[10];\nuniform float uMT;\nuniform float uVF;\nattribute vec3 aFv;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+  float kk=clamp(aFv.x>0.5?aFv.y:transformed.y,0.0,1.3);kk=kk*kk;
   vec4 mvPosition=vec4(transformed,1.0);
   float hs=1.0;
   #ifdef USE_INSTANCING
   mvPosition=instanceMatrix*mvPosition;hs=length(instanceMatrix[1].xyz);
   #endif
-  vec4 wp8=modelMatrix*mvPosition;hs*=length(modelMatrix[1].xyz);
+  vec4 wp8=modelMatrix*mvPosition;hs*=length(modelMatrix[1].xyz);if(aFv.x>0.5)hs*=aFv.z;
   float onda=sin(uMT*.9-wp8.x*.05-wp8.z*.02);float raj=smoothstep(.3,1.0,onda)*1.6+.35;
   float tre=sin(uMT*4.3+wp8.x*.7+wp8.z*.9)*.25+sin(uMT*7.1+wp8.z*1.3)*.12;
   float b=(raj+tre)*${(amp||1).toFixed(2)}*uVF;
@@ -4842,6 +4842,33 @@ function tapeteMesh(P,R,g){if(P.k==='capim')capimTapete(P,R,g);else if(P.k==='fo
 function p8Planta(it,d){const g=new T.Group(),R=srand((d.seed||3)+it.id.length*13),P=it.p3;
  ({aroide:p8aroide,brom:p8brom,feto:p8feto,capim:p8capim,papiro:p8papiro,trepa:p8trepa,ascidio:p8ascidio,tapete:tapeteMesh})[P.m](P,R,g);
  g.userData.plant=1;return g}
+// Lote 12.5: junta as folhas de cada planta que usam o mesmo material numa peça só (de ~25 desenhos por planta para poucos),
+// guardando a altura e a escala de cada folha (aFv) para o vento continuar dobrando cada folha como antes
+function fundirPlanta(g){g.updateMatrixWorld(true);const refs=new Set();g.traverse(o=>{for(const v of Object.values(o.userData||{}))if(v&&v.isObject3D)refs.add(v)});
+ const presa=o=>{for(let p=o;p&&p!==g;p=p.parent)if(refs.has(p))return true;return false};
+ const grupos=new Map(),M=new T.Matrix4(),N=new T.Matrix3(),v=new T.Vector3();
+ g.traverse(c=>{if(!c.isMesh||c.isInstancedMesh||c.isSkinnedMesh||!c.visible||presa(c)||Array.isArray(c.material))return;const ge=c.geometry;if(!ge||!ge.isBufferGeometry||!ge.attributes.position||(ge.morphAttributes&&Object.keys(ge.morphAttributes).length))return;
+  if(c.matrixWorld.determinant()<=0)return;const at=Object.keys(ge.attributes).sort().join(',');if(!/normal/.test(at)||/aFv/.test(at))return;const k=c.material.uuid+'|'+at+'|'+(ge.index?1:0)+'|'+(c.castShadow?1:0)+(c.receiveShadow?1:0)+'|'+c.renderOrder;
+  if(!grupos.has(k))grupos.set(k,[]);grupos.get(k).push(c)});
+ for(const L of grupos.values()){if(L.length<2)continue;const nomes=Object.keys(L[0].geometry.attributes);let nv=0,ni=0;for(const c of L){nv+=c.geometry.attributes.position.count;if(c.geometry.index)ni+=c.geometry.index.count}
+  const arr={};for(const n of nomes)arr[n]=new Float32Array(nv*L[0].geometry.attributes[n].itemSize);const fv=new Float32Array(nv*3),idx=ni?new Uint32Array(ni):null;let ov=0,oi=0;
+  for(const c of L){const ge=c.geometry,P=ge.attributes.position,n=P.count;M.copy(c.matrixWorld);N.getNormalMatrix(M);const hs=new T.Vector3().setFromMatrixColumn(M,1).length();
+   for(const nm of nomes){const A=ge.attributes[nm],sz=A.itemSize,dst=arr[nm];for(let i=0;i<n;i++){
+     if(nm==='position'){v.fromBufferAttribute(A,i).applyMatrix4(M);dst[(ov+i)*3]=v.x;dst[(ov+i)*3+1]=v.y;dst[(ov+i)*3+2]=v.z}
+     else if(nm==='normal'){v.fromBufferAttribute(A,i).applyMatrix3(N).normalize();dst[(ov+i)*3]=v.x;dst[(ov+i)*3+1]=v.y;dst[(ov+i)*3+2]=v.z}
+     else{dst[(ov+i)*sz]=A.getX(i);if(sz>1)dst[(ov+i)*sz+1]=A.getY(i);if(sz>2)dst[(ov+i)*sz+2]=A.getZ(i);if(sz>3)dst[(ov+i)*sz+3]=A.getW(i)}}}
+   for(let i=0;i<n;i++){fv[(ov+i)*3]=1;fv[(ov+i)*3+1]=P.getY(i);fv[(ov+i)*3+2]=hs}
+   if(idx){const I=ge.index;for(let i=0;i<I.count;i++)idx[oi+i]=I.getX(i)+ov;oi+=I.count}ov+=n}
+  const ng=new T.BufferGeometry();for(const nm of nomes)ng.setAttribute(nm,new T.BufferAttribute(arr[nm],L[0].geometry.attributes[nm].itemSize));ng.setAttribute('aFv',new T.BufferAttribute(fv,3));if(idx)ng.setIndex(new T.BufferAttribute(idx,1));ng.computeBoundingSphere();
+  const m=new T.Mesh(ng,L[0].material);m.castShadow=L[0].castShadow;m.receiveShadow=L[0].receiveShadow;m.renderOrder=L[0].renderOrder;m.userData.fundida=1;g.add(m);for(const c of L)c.parent.remove(c)}
+ return g}
+{const _p8=p8Planta;p8Planta=function(it,d){const g=_p8(it,d);if(!window.__semFundir)try{fundirPlanta(g)}catch(e){console.warn('fundir',e)}return g}}
+
+/* ---------- Lote 12.5: muitas plantas (até 250) sem pesar no celular ---------- */
+// com mais de 40 plantas, as plantas deixam de projetar sombra (a sombra dobra o custo de desenhar cada folha)
+function plantasLeves(t){if(!t||!t.deco)return;const n=t.deco.filter(d=>ITEM[d.it]&&ITEM[d.it].cat==='flora').length,on=n<=40;
+ for(const[d,o]of decoM){const it=ITEM[d.it];if(!it||it.cat!=='flora'||it.tipo==='arvore')continue;o.traverse(c=>{if(c.isMesh){if(c.userData.cs0==null)c.userData.cs0=c.castShadow;c.castShadow=on&&c.userData.cs0}})}}
+window.__decoStats=()=>{const r={};for(const[d,o]of decoM){const it=ITEM[d.it];if(!it||it.cat!=='flora')continue;o.traverse(c=>{if(!c.isMesh)return;const k=(c.isInstancedMesh?'inst':'mesh')+(c.material&&c.material.onBeforeCompile&&c.material.onBeforeCompile.toString().length>30?'+vento':'')+(it.p3?':'+it.p3.m:':plano');r[k]=(r[k]||0)+1})}return r};const syncDeco0=syncDeco;syncDeco=function(t){syncDeco0(t);plantasLeves(t)};
 
 /* ---------- Lote 12: anel da pá sobre o substrato e marcas de "precisa podar" ---------- */
 const BR_COR={add:'#7fe08a',dig:'#ff9a5a',move:'#5fd8e4',smooth:'#f0e08a'};
@@ -5205,7 +5232,7 @@ function renderSide(soft){{const tb=$('#sheet').querySelector('[data-t=aq]');if(
  if(soft&&document.activeElement&&$('#sbody').contains(document.activeElement)&&document.activeElement.type==='range')return;
  const sb=$('#sbody'),keep=sb.scrollTop;
  const t=tank(),w=t.w_,te=eqOf(t,'teste'),mede=te?te.mede:[],kn=k=>mede.includes(k);let h='';
- if(sideTab==='aq'&&t.bio==='cobra')h=sideCobra(t)+(typeof frutasBox==='function'?frutasBox(t):'')+(typeof formigBox==='function'&&(t.col||temFormig(t))?formigBox(t):'')+(typeof terrExtra==='function'?terrExtra(t):'')+rendaSec(t);
+ if(sideTab==='aq'&&t.bio==='cobra')h=sideCobra(t)+(typeof frutasBox==='function'?frutasBox(t):'')+(typeof formigBox==='function'?formigBox(t):'')+(typeof terrExtra==='function'?terrExtra(t):'')+rendaSec(t);
  else if(sideTab==='aq'){const lot=bioload(t)/capacity(t),bel=beauty(t);
   h+=`<h3 style="font-size:19px">${esc(t.nome)}</h3><div class="mut" style="font-size:13px">${bioNome(t)} · ${t.L} L${t.palu?' de água':''} · ${t.w}×${t.d}×${t.h} cm</div>`;if(t.palu)h+=ecoSec(t);
   const ut=t.ultTpa==null?0:(S.min-t.ultTpa)/1440/CARE_DIV; // dias reais
@@ -5221,7 +5248,7 @@ function renderSide(soft){{const tb=$('#sheet').querySelector('[data-t=aq]');if(
   h+=`<div class="sec">Ecossistema</div><dl class="kv"><dt>Lotação</dt><dd style="color:${lot>1?'var(--bad)':lot>.8?'var(--warn)':'inherit'}">${Math.round(lot*100)}%</dd><dt>Beleza</dt><dd>${bel}</dd><dt>Luz</dt><dd>${Math.round(lightPar(t))} PAR</dd><dt>Substrato</dt><dd>${esc(ITEM[t.sub].nome)} · ${subVolumeL(t).toFixed(1)} L</dd><dt>Detritos</dt><dd>${t.lixo>3?'Muitos: sifone':t.lixo>1?'Alguns':'Limpo'}</dd></dl>`;
   h+=rendaSec(t);
   h+=`<div class="sec">Farmácia do aquarista</div>`+medButtons(t);
-  h+=`<div class="sec">Equipamentos</div><p class="mut" style="font-size:12px;margin:0 0 6px">Fauna: ${Math.round(bioload(t))} de ${capacity(t)} cm (filtro + bomba). Plantas: ${nPlantas(t)} de ${maxPlantas(t)} (luz).</p>`;
+  h+=`<div class="sec">Equipamentos</div><p class="mut" style="font-size:12px;margin:0 0 6px">Fauna: ${Math.round(bioload(t))} de ${capacity(t)} cm (filtro + bomba). Plantas: ${nPlantas(t)} de ${maxPlantas(t)} (luz${t.palu?'; a melhor luz da loja sustenta 250':''}).</p>`;
   const falta=faltaUpgrade(t);
   for(const s of['luz','filtro','bomba','aquec','co2','teste']){const it=eqOf(t,s),nm=SLOTN[s],u=falta.find(x=>x.s===s);
    h+=`<div class="box eq${u?' al warn':''}"><b>${nm}</b>: ${it?esc(it.nome)+(it.cap?' <span class="mut">· até '+it.cap+' L</span>':''):'<span class="mut">nenhum</span>'}${u?`<div class="row" style="margin-top:4px"><span style="font-size:12px">${esc(u.txt)}</span><button class="btn sm" data-shop="equip">Upgrade</button></div>`:''}`;
@@ -5310,7 +5337,7 @@ function sideCobra(t){const w=t.w_,hc=eqOf(t,'aquecT'),lt=eqOf(t,'luzT'),ad=adul
  h+=`<div class="sec">Animais</div>`+(t.fish.length?t.fish.map(f=>{const sp=SP[f.sp];return`<button class="box" style="display:flex;justify-content:space-between;width:100%;text-align:left" data-sel="${f.id}" data-ficha="1"><span><b>${esc(nomeF(f))}</b> ${f.sexo==='M'?'♂':'♀'}${f.prazo?' · filhote':''}</span><span class="mut" style="font-size:12px">fome ${Math.round(f.fome)}% · saúde ${Math.round(f.saude)}%</span></button>`}).join(''):`<p class="mut" style="font-size:13px">Vazio. Compre em Loja › Fauna › Répteis (comuns e médios) ou busque raros em Menu › Captura › Répteis.</p>`);
  const sps=[...new Set(ad.map(f=>f.sp))].map(id=>SP[id]);
  if(sps.length)h+=`<div class="sec">O que precisam</div>`+sps.map(sp=>`<div class="box"><b>${sp.nome}</b><div class="mut" style="font-size:12px">${sp.temp[0]}–${sp.temp[1]} °C · umidade ${sp.umid[0]}–${sp.umid[1]}% · ${sp.minT} cm${sp.minH?' × '+sp.minH+' cm de altura':''} · ${sp.arbor?'galhos e troncos':'toca'}${sp.uvb?' · UVB':''} · come ~1 vez por dia (aguenta 2 dias) · ${isRept(sp)?(sp.come==='verd'?'verduras':sp.come==='oni'?'insetos e verduras':'insetos'):'ratos'}${sp.gp!=null?' · gosta de troncos: '+(sp.gp>.7?'muito':sp.gp>.3?'médio':'pouco'):''}</div></div>`).join('');
- h+=`<div class="sec">Equipamentos</div>`+[['aquecT','Aquecimento'],['luzT','Iluminação'],['chuvaT','Chuva']].map(([sl,n])=>{const it=eqOf(t,sl),fraco=it&&it.cap&&it.cap<t.w;return`<div class="box eq${fraco?' al warn':''}"><b>${n}</b>: ${it?esc(it.nome)+(it.cap?' <span class="mut">· até '+it.cap+' cm</span>':''):'nenhum'}${fraco?`<div class="row" style="margin-top:4px"><span style="font-size:12px">Fraco para ${t.w} cm: não chega à temperatura ideal</span><button class="btn sm" data-shop="terrario">Upgrade</button></div>`:''}</div>`}).join('');
+ h+=`<div class="sec">Equipamentos</div><p class="mut" style="font-size:12px;margin:0 0 6px">Plantas: ${nPlantas(t)} de ${maxPlantas(t)} (a luz define quantas cabem; a melhor luz da loja sustenta 250).</p>`+[['aquecT','Aquecimento'],['luzT','Iluminação'],['chuvaT','Chuva']].map(([sl,n])=>{const it=eqOf(t,sl),fraco=it&&it.cap&&it.cap<t.w;return`<div class="box eq${fraco?' al warn':''}"><b>${n}</b>: ${it?esc(it.nome)+(it.cap?' <span class="mut">· até '+it.cap+' cm</span>':''):'nenhum'}${fraco?`<div class="row" style="margin-top:4px"><span style="font-size:12px">Fraco para ${t.w} cm: não chega à temperatura ideal</span><button class="btn sm" data-shop="terrario">Upgrade</button></div>`:''}</div>`}).join('');
  return h}
 
 /* ---------- modo Decorar ---------- */
@@ -5345,7 +5372,7 @@ function lugarPlanta(t,it,x,z){if(!t||!isPalu(t)||!it||it.cat!=='flora'||it.lago
  if(!aquat&&naAgua)return it.nome+' é planta terrestre: plante na parte seca, fora da água.';return''}
 function placeNew(p){const t=tank(),g=invGroups().find(x=>x.k===placeId);if(!g){placeId=null;return renderDeco()}
  {const it0=ITEM[g.d.it],err=lugarPlanta(t,it0,p.x,p.z);if(err){toast(err);W.avisoLugar&&W.avisoLugar(p);return}}
- if(ITEM[g.d.it].cat==='flora'&&nPlantas(t)>=maxPlantas(t)){toast('A iluminação atual sustenta '+maxPlantas(t)+' plantas neste aquário. Faça upgrade da luz para colocar mais.');return}
+ if(ITEM[g.d.it].cat==='flora'&&nPlantas(t)>=maxPlantas(t)){toast('A iluminação atual sustenta '+maxPlantas(t)+' plantas aqui. Compre uma luz melhor na loja para colocar mais (a melhor sustenta 250).');return}
  if(ITEM[g.d.it].tipo==='carpet'){const it=ITEM[g.d.it],had=!!t.tapete[it.id];if(!had&&nPlantas(t)>=maxPlantas(t)){toast('A iluminação atual sustenta '+maxPlantas(t)+' plantas. Faça upgrade da luz.');return}
   const n=carpetSeed(t,it.id,p.x,p.z);if(!n){toast('Aqui não dá: o tapete não cresce embaixo de pedras, troncos e objetos.');return}
   S.inv.deco.splice(g.idx[0],1);prog('plant',1);addXP(4);{const par=lightPar(t),co2=(eqOf(t,'co2')||{}).co2||0,falta=par<it.par?'luz de '+it.par+' PAR (sua luz dá '+Math.round(par)+')':it.co2&&co2<1?'CO₂':'';
@@ -5500,7 +5527,7 @@ function terrIcon(c,it){c.translate(230,110);const g=it.grp,T_=it.tipo;c.lineWid
   c.fillStyle='#fff';c.font='bold 26px Inter';c.textAlign='center';c.fillText(it.T+' cm',0,0)}
  else if(g==='aquecT'){if(it.tier<=2){c.fillStyle='#2a2a2a';c.beginPath();c.roundRect(-150,-30,300,60,10);c.fill();c.strokeStyle='#e0502a';for(let i=0;i<8;i++){c.beginPath();c.moveTo(-130+i*34,-18);c.lineTo(-130+i*34,18);c.stroke()}if(it.tier===2){c.fillStyle='#222';c.fillRect(110,-90,70,46);c.fillStyle='#3aff8a';c.font='bold 20px Inter';c.fillText('30°',122,-60)}}
   else{c.fillStyle='#c0c4c8';c.beginPath();c.moveTo(-50,-90);c.lineTo(50,-90);c.lineTo(90,10);c.lineTo(-90,10);c.fill();const gr=c.createRadialGradient(0,30,4,0,30,90);gr.addColorStop(0,'#ffb070');gr.addColorStop(.4,'#ff6a2a');gr.addColorStop(1,'rgba(255,90,30,0)');c.fillStyle=gr;c.beginPath();c.arc(0,30,90,0,6.28);c.fill()}}
- else if(g==='luzT'){c.fillStyle='#22272a';c.fillRect(-170,-40,340,22);const gr=c.createLinearGradient(0,-18,0,90);gr.addColorStop(0,it.tier===2?'rgba(200,180,255,.7)':'rgba(255,245,225,.7)');gr.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=gr;c.beginPath();c.moveTo(-160,-18);c.lineTo(160,-18);c.lineTo(200,90);c.lineTo(-200,90);c.fill()}
+ else if(g==='luzT'){c.fillStyle='#22272a';c.fillRect(-170,-40,340,22);const gr=c.createLinearGradient(0,-18,0,90);gr.addColorStop(0,it.tier>=2?'rgba(200,180,255,.7)':'rgba(255,245,225,.7)');gr.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=gr;c.beginPath();c.moveTo(-160,-18);c.lineTo(160,-18);c.lineTo(200,90);c.lineTo(-200,90);c.fill()}
  else if(g==='rato'){const n=Math.min(5,it.qtd),sz=it.rato==='p'?.7:it.rato==='m'?1:1.35;for(let i=0;i<n;i++){c.save();c.translate((i-(n-1)/2)*80*sz*.8,(i%2)*20);c.scale(sz,sz);c.fillStyle='#e0d8d0';c.beginPath();c.ellipse(0,0,34,18,0,0,6.28);c.fill();c.beginPath();c.ellipse(30,-4,14,11,0,0,6.28);c.fill();c.fillStyle='#e8a8a0';c.beginPath();c.arc(30,-16,6,0,6.28);c.fill();c.strokeStyle='#e8a8a0';c.lineWidth=3;c.beginPath();c.moveTo(-32,4);c.quadraticCurveTo(-60,20,-70,0);c.stroke();c.fillStyle='#222';c.beginPath();c.arc(38,-6,2.5,0,6.28);c.fill();c.restore()}}
  else if(T_==='toca'){c.fillStyle='#5a3a22';c.beginPath();c.ellipse(0,60,150,110,0,Math.PI,0);c.fill();c.fillStyle='#1a1008';c.beginPath();c.ellipse(0,60,90,70,0,Math.PI,0);c.fill()}
  else if(T_==='pedratoca'||T_==='umida'){c.fillStyle=T_==='umida'?'#4a5a3a':'#7a6a5a';c.beginPath();c.ellipse(0,70,150,120,0,Math.PI,0);c.fill();if(T_==='umida'){c.fillStyle='#3a7a2a';c.beginPath();c.ellipse(0,-30,110,26,0,0,6.28);c.fill()}c.fillStyle='#0a0806';c.beginPath();c.ellipse(0,40,44,30,0,0,6.28);c.fill()}
@@ -5693,7 +5720,7 @@ function collect(i){const e=S.exp[i],pk=r=>{const l=SPECIES.filter(s=>s.bio===e.
 // todo item da loja abre a janela de compra com quantidade e total; o limite depende do item
 function maxQtd(kind,id){const t=tank();if(kind==='f'){const sp=SP[id];return sp.pop||sp.colonia?10:sp.bio==='cobra'?2:sp.maxN||20}const it=ITEM[id];
  if(it.cat==='terrario'){if(it.grp==='rato')return 50;if(it.grp==='choc')return Math.max(1,4-S.chocs.length);if(it.grp==='terrario'||it.slot)return 1;if(it.sub)return 20;return 50}
- if(it.slot==='repro')return Math.max(1,3-t.repro.length);if(it.slot)return 1;if(it.cat==='substrato')return 20;return 50}
+ if(it.slot==='repro')return Math.max(1,3-t.repro.length);if(it.slot)return 1;if(it.cat==='substrato')return 20;if(it.cat==='flora')return 250;return 50}
 function compraEmQtd(kind,id){return maxQtd(kind,id)>1}
 function temIdade(kind,id){if(kind==='f'){const sp=SP[id];return!sp.pop&&!sp.colonia&&sp.mat>0}const it=ITEM[id];return it.cat==='flora'&&it.tipo!=='carpet'}
 function precoUn(kind,id,ad){if(kind==='f'){const sp=SP[id];return ad?Math.round(sp.preco*PRECO_ADULTO):sp.preco}
@@ -6528,7 +6555,7 @@ function tapeteIcon(c,it){const P=it.p3,R=srand(it.id.length*7+3);c.save();
 {const _ps=plantShape;plantShape=function(c,d,it,...r){if(it&&it.p3&&it.p3.m==='tapete')return tapeteIcon(c,it);return _ps(c,d,it,...r)}}
 
 /* ---------- versão do jogo e cópia na nuvem com confirmação ---------- */
-const VERSAO='Lote 12.4 (20/12/2026)';
+const VERSAO='Lote 12.5 (21/12/2026)';
 function cloudSave(force){if(!CLOUD.db||!S||!S.nome)return;const now=Date.now();if(!force&&now-CLOUD.last<30000)return;CLOUD.last=now;
  try{const p=cloudDoc().set({ts:S.ts||now,nome:S.nome,ver:VERSAO,json:JSON.stringify(S)});if(p&&p.then)p.then(()=>{CLOUD.okAt=Date.now();CLOUD.erro=0},()=>{CLOUD.erro=1});else CLOUD.okAt=now}catch(e){CLOUD.erro=1}}
 // ao abrir uma versão nova, avisa que o jogo foi atualizado e que o progresso continua
@@ -6883,6 +6910,27 @@ async function atualizarAgora(){try{save()}catch(e){}
  location.replace(location.pathname+'?u='+Date.now())}
 if(ehApp()){setTimeout(()=>checarAtualizacao(),4000);setInterval(()=>{if(!document.hidden)checarAtualizacao()},600000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>checarAtualizacao(),1500)})}
+
+/* ===== Lote 12.5: rainha direto de qualquer terrário ou paludário ===== */
+function rainhaInvIdx(){return S.inv.ani.findIndex(f=>SP[f.sp]&&SP[f.sp].colonia)}
+function rainhaBtns(t){if(t.col)return'';const i=rainhaInvIdx(),sp=SP.camponotus;
+ return`<div class="acts2" style="margin-top:8px">${i>=0?`<button class="btn sm" data-rainha="inv">🐜 Soltar a rainha do inventário aqui</button>`:''}<button class="btn sm ${i>=0?'ghost':''}" data-rainha="buy">👑 Comprar rainha e soltar aqui (${fmt(sp.preco)})</button></div>`}
+{const _fb=formigBox;formigBox=function(t){if(!isPalu(t)&&t.bio!=='cobra')return'';let h=_fb(t);if(!t.col){h=h.replace(/Compre uma rainha em Loja › Fauna[^<]*/,'Solte uma rainha aqui: ela mesma cava o formigueiro.');const k=h.lastIndexOf('</div>');h=h.slice(0,k)+rainhaBtns(t)+h.slice(k)}return h}}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-rainha]');if(!b)return;const t=tank();let r;
+ if(b.dataset.rainha==='inv'){const i=rainhaInvIdx();if(i<0)return toast('Não há rainha no inventário.');const f=S.inv.ani[i];const o=soltarTerraInv(t,f);if(!o.err)S.inv.ani.splice(i,1);r=o.txt}
+ else r=comprarTerra(t,'camponotus');
+ toast(r);W.setTank(t);renderSide();hud();save()});
+
+/* ===== Lote 12.5: a luz define quantas plantas cabem no terrário e no paludário =====
+   sem luz: só o que a área do chão sustenta; cada luz melhor libera mais; a melhor da loja sustenta 250 plantas. */
+const LUZT_NOVAS=[
+ {id:'lt_fs',grp:'luzT',slot:'luzT',tier:3,nome:'LED Full Spectrum + UVB 10%',preco:420,niv:'Profissional',d:'Espectro completo para plantas e UVB para répteis.'},
+ {id:'lt_pro',grp:'luzT',slot:'luzT',tier:4,nome:'Painel LED Pro bioativo (o melhor)',preco:1200,niv:'Premium',d:'O melhor da loja: luz forte de crescimento + UVB.'}];
+{const iu=SHOP.terrario.findIndex(x=>x.id==='lt_uvb');for(const[i,it]of LUZT_NOVAS.entries()){it.cat='terrario';SHOP.terrario.splice(iu+1+i,0,it);ITEM[it.id]=it}}
+const PLANTAS_LUZ={lt_led:40,lt_uvb:80,lt_fs:150,lt_pro:250,l_t8:30,l_led:50,l_ledd:90,l_fs:150,l_fsp:250};
+function plantasBase(t){return Math.max(6,Math.round(t.w*t.d/260))}
+{const _mp=maxPlantas;maxPlantas=function(t){if(t.bio==='cobra'||t.palu){let m=plantasBase(t);for(const sl of['luzT','luz']){const id=t.eq&&t.eq[sl];if(id&&PLANTAS_LUZ[id])m=Math.max(m,PLANTAS_LUZ[id])}return m}return _mp(t)}}
+for(const id in PLANTAS_LUZ){const it=ITEM[id];if(it&&!/plantas no terrário/.test(it.d))it.d+=' Sustenta até '+PLANTAS_LUZ[id]+' plantas no terrário ou paludário.'}
 </script>
 </body>
 </html>
