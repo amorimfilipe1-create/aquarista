@@ -4261,7 +4261,7 @@ function frameTerr(t,dt,time){G.tron=troncos(t);moleHits(t,time);snipStep(dt);co
  G.spot.color.copy(off?new T.Color('#3a5aa0'):lc);G.spot.intensity=off?.1:.08+1.12*Lz.i;G.fixLed.material.color.copy(off?new T.Color('#1a2430'):lc.clone().multiplyScalar(.35+.65*Lz.i));G.fill.intensity=off?.04:.04+.16*Lz.i;
  if(G.uvb)G.uvb.material.color.set(night?'#2a2440':'#c8b8ff');
  if(night!==lastNight){lastNight=night;room.sun.intensity=night?.04:.7;room.hemi.intensity=night?.12:.45;room.lamp.intensity=night?1.1:0;room.sky.color.set(night?'#0c1a2e':'#9fd0ea');room.sky.emissive.set(night?'#0c1a2e':'#9fd0ea')}
- antsTerr(t,dt,time,night);syncHeat(t,time);syncNoz(t);syncEggs(t);syncSnakes(t);dropPrey(t);preyStep(t,dt,time);rainStep(t,dt);syncChocs();nbStep(time);trailFade(dt);
+ antsTerr(t,dt,time,night);avesTerr(t,dt,time,night);syncHeat(t,time);syncNoz(t);syncEggs(t);syncSnakes(t);dropPrey(t);preyStep(t,dt,time);rainStep(t,dt);syncChocs();nbStep(time);trailFade(dt);
  if(G.fallTex)G.fallTex.offset.y=(G.fallTex.offset.y+dt*1.2)%1;
  for(const f of t.fish){const S_=snkM.get(f);if(S_.tipo==='cobra'){snakeStep(t,f,S_,Math.min(dt,.05),time,night);f.x=S_.pts[0].x;f.z=S_.pts[0].z}else{lizStep(t,f,S_,Math.min(dt,.05),time,night);f.x=S_.x;f.z=S_.z}}
  for(const[d,o]of decoM){const pm=o.userData.pm;if(pm&&pm.userData.uB){pm.userData.uH.value=3;pm.userData.uB.value.set(0,0)}}
@@ -4895,6 +4895,12 @@ const placeDeco0=placeDeco;placeDeco=function(d){placeDeco0(d);const o=decoM.get
  const y=BASE+1.2+mn-Math.min(1.5,incl*.15);o.position.y=it.tipo==='arvore'?Math.min(o.position.y,y):y};
 
 /* ---------- Lote 12.2: formigas também no terrário (rainha, operárias dos olheiros e comida no chão) ---------- */
+// Lote 12.6: aves (e outros bichos de terra) também vivem no terrário
+function avesTerr(t,dt,time,night){const L=t.terra||[];if(!L.length&&!(G.critM&&G.critM.size))return;
+ if(!G.crit){G.crit=new T.Group();G.root.add(G.crit);G.critM=new Map();G.popM=[];G.paluSig=''}
+ const live=new Set(L);for(const[a,c]of G.critM)if(!live.has(a)){G.crit.remove(c.m);G.critM.delete(a)}
+ for(const a of L)if(!G.critM.has(a))G.critM.set(a,critNew(t,SP[a.sp],a));
+ dt=Math.min(dt,.1);for(const c of G.critM.values())critStep(t,c,dt,time,night)}
 function antsTerr(t,dt,time,night){if(!t.col&&!t.deco.some(d=>d.it==='formigueiro'))return;
  if(!G.crit){G.crit=new T.Group();G.root.add(G.crit);G.critM=new Map();G.popM=[];G.paluSig=''}
  dt=Math.min(dt,.1);const want=Math.min(VIS.formiga||12,Math.floor((t.pop&&t.pop.formiga)||0));
@@ -5641,15 +5647,15 @@ $('#mb').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 function pay(v){if(S.coins<v){toast('Moedas insuficientes.');return false}S.coins-=v;window.NPAG=(window.NPAG||0)+1;prog('buy',1);addXP(Math.min(25,2+Math.round(v/100)));$('#mx').textContent='Saldo: '+(S.inf?'∞':fmt(S.coins));return true}
 // Lote 12: todo animal comprado vai para o Inventário › Animais, qualquer que seja o habitat aberto; de lá o jogador solta no habitat certo
 const HAB_N={palu:'paludário',misto:'ecossistema misto',bioma:'bioma vivo'};
-function ondeAnimal(sp){if(sp.colonia)return'qualquer paludário ou terrário';return sp.bio==='terra'?[...new Set((sp.hab||[]).map(h=>HAB_N[h]).filter(Boolean))].join(' ou ')||'paludário':sp.bio==='cobra'?'um terrário':'um aquário de '+BIO[sp.bio].toLowerCase()}
+function ondeAnimal(sp){if(sp.colonia||sp.tipo==='ave')return'qualquer paludário ou terrário';return sp.bio==='terra'?[...new Set((sp.hab||[]).map(h=>HAB_N[h]).filter(Boolean))].join(' ou ')||'paludário':sp.bio==='cobra'?'um terrário':'um aquário de '+BIO[sp.bio].toLowerCase()}
 // destinos possíveis de um animal do inventário (habitats onde ele pode viver)
-function destinos(f){const sp=SP[f.sp];if(!sp)return[];return S.tanks.map((t,k)=>({t,k})).filter(({t})=>sp.bio==='terra'?(sp.colonia?(isPalu(t)||t.bio==='cobra')&&!t.col:isPalu(t)&&(sp.hab||[]).includes(t.palu)):sp.bio==='cobra'?t.bio==='cobra':t.bio===sp.bio)}
+function destinos(f){const sp=SP[f.sp];if(!sp)return[];return S.tanks.map((t,k)=>({t,k})).filter(({t})=>sp.bio==='terra'?(sp.colonia?(isPalu(t)||t.bio==='cobra')&&!t.col:sp.tipo==='ave'?(isPalu(t)||t.bio==='cobra'):isPalu(t)&&(sp.hab||[]).includes(t.palu)):sp.bio==='cobra'?t.bio==='cobra':t.bio===sp.bio)}
 function botoesSoltar(f,i){const ds=destinos(f),sp=SP[f.sp],v=sp.bio==='terra'||sp.bio==='cobra'?'Soltar':'Aclimatar';
  if(!ds.length)return`<span class="lockmsg" style="font-size:12px">Nenhum habitat serve: precisa de ${sp.bio==='terra'?'um '+ondeAnimal(sp):ondeAnimal(sp)}</span>`;
  return ds.map(({t,k})=>`<button class="btn sm" data-soltar="${i}:${k}">${v} em ${esc(t.nome)}</button>`).join('')}
 function buyFish(id){const sp=SP[id],ad=COMPRA_AD&&!sp.pop&&!sp.colonia;if(!pay(ad?Math.round(sp.preco*PRECO_ADULTO):sp.preco))return;let f;
- if(sp.bio==='terra'){f={sp:id,terra:1,ad:ad?1:0,sexo:''};if(sp.pop)f.n=sp.qtd||10;else if(!sp.colonia){const a=makeTerra(id,{idade:ad?sp.mat*1.05:sp.mat*rnd(.15,.25)});f.a=a;f.sexo=a.sexo}}
- else f=makeFish(id,{idade:ad?sp.mat*rnd(1,1.1):sp.mat*rnd(.2,.3)});
+ if(sp.bio==='terra'){f={sp:id,terra:1,ad:ad?1:0,sexo:''};if(sp.pop)f.n=sp.qtd||10;else if(!sp.colonia){const a=makeTerra(id,{idade:ad?sp.mat*1.05:sp.mat*rnd(.15,.25),sexo:COMPRA_SEXO||undefined});f.a=a;f.sexo=a.sexo}}
+ else f=makeFish(id,{idade:ad?sp.mat*rnd(1,1.1):sp.mat*rnd(.2,.3),sexo:COMPRA_SEXO||undefined});
  S.inv.ani.push(f);const acao=sp.bio==='terra'||sp.bio==='cobra'?'Soltar':'Aclimatar';
  const ds=destinos(f);toast(sp.nome+(f.sexo?' ('+(f.sexo==='M'?'♂':'♀')+')':'')+' foi para o Inventário › Animais. '+(ds.length?'Abra o Inventário e toque em “'+acao+' em '+ds[0].t.nome+'”.':'Ele vive em '+(sp.bio==='terra'?'um '+ondeAnimal(sp):ondeAnimal(sp))+': monte um em Menu › Quarto para soltar.'));save()}
 function buyItem(id){const it=ITEM[id],t=tank();
@@ -5727,7 +5733,7 @@ function precoUn(kind,id,ad){if(kind==='f'){const sp=SP[id];return ad?Math.round
  const it=ITEM[id],sized=it.cat==='pedras'||it.cat==='objetos',p=pick[id],SZ=sized&&p?SIZES.find(z=>z.id===p.sz):null;return Math.round((SZ?it.preco*SZ.m:it.preco)*(ad?PRECO_ADULTA:1))}
 let qbox=null;
 function abrirCompra(kind,id){if(window.QAUTO){COMPRA_AD=false;kind==='f'?buyFish(id):buyItem(id);hud();if(!M.hidden&&$('#mt').textContent==='Loja')renderShop();return}
- qbox={kind,id,n:1,ad:false};renderQbox()}
+ qbox={kind,id,n:1,ad:false,sexo:''};renderQbox()}
 function extraQ(kind,id,n){if(kind==='f')return'';const it=ITEM[id];if(it.cat==='substrato'||it.sub)return'saco'+(n>1?'s':'')+' = '+n*SACO_L+' L';if(it.grp==='rato')return'pacote'+(n>1?'s':'')+' = '+n*it.qtd+' presas';if(it.doses)return'= '+n*it.doses+' doses';if(it.porcoes)return'= '+n*it.porcoes+' porções';return n>1?'unidades':'unidade'}
 function renderQbox(){let el=$('#qbox');if(!el){el=document.createElement('div');el.id='qbox';document.body.appendChild(el);el.addEventListener('click',qboxClick)}
  if(!qbox){el.hidden=true;el.innerHTML='';return}el.hidden=false;
@@ -5735,19 +5741,20 @@ function renderQbox(){let el=$('#qbox');if(!el){el=document.createElement('div')
  el.innerHTML=`<div class="qcard" role="dialog" aria-label="Comprar ${esc(nome)}"><h3>${esc(nome)}</h3>
  ${comIdade?`<div class="sec" style="margin-top:8px">Idade</div><div class="seg"><button data-q-ad="0" class="${!ad?'on':''}">${anim?'Filhote':'Muda'} · ${fmt(precoUn(kind,id,false))}</button><button data-q-ad="1" class="${ad?'on':''}">${anim?'Adulto':'Adulta'} · ${fmt(precoUn(kind,id,true))}</button></div>
  <p class="mut" style="font-size:13px;margin:6px 0 0">${anim?(ad?'Já chega adulto e pode reproduzir.':'Chega novinho e fica '+idadeAnimalTxt(sp)+'.'):(ad?'Já chega grande e bonita.':'Muda pequena: fica adulta em ~'+matPlanta(it)+' dias de jogo ('+durReal(matPlanta(it))+').')} O valor de venda sobe com a idade.</p>`:''}
- ${!qt?`<div class="sec" style="margin-top:10px">Quantidade</div><p class="mut" style="font-size:13px;margin:4px 0 0">1 unidade: ${anim?'só um por vez':'equipamento instalado no habitat selecionado (1 por habitat)'}.</p>`:''}${qt?`<div class="sec" style="margin-top:10px">Quantidade</div><div class="row" style="gap:8px;justify-content:flex-start"><button class="btn sm ghost" data-q-n="-1" aria-label="Menos">−</button><b style="font-size:22px;min-width:44px;text-align:center">${n}</b><button class="btn sm ghost" data-q-n="1" aria-label="Mais">+</button>${[1,5,10].filter(v=>v<=max).map(v=>`<button class="btn sm ghost" data-q-set="${v}">${v}</button>`).join('')}</div>`:''}
+ ${anim&&temSexo(sp)?sexoQ(qbox):''}${!qt?`<div class="sec" style="margin-top:10px">Quantidade</div><p class="mut" style="font-size:13px;margin:4px 0 0">1 unidade: ${anim?'só um por vez':'equipamento instalado no habitat selecionado (1 por habitat)'}.</p>`:''}${qt?`<div class="sec" style="margin-top:10px">Quantidade</div><div class="row" style="gap:8px;justify-content:flex-start"><button class="btn sm ghost" data-q-n="-1" aria-label="Menos">−</button><b style="font-size:22px;min-width:44px;text-align:center">${n}</b><button class="btn sm ghost" data-q-n="1" aria-label="Mais">+</button>${[1,5,10].filter(v=>v<=max).map(v=>`<button class="btn sm ghost" data-q-set="${v}">${v}</button>`).join('')}</div>`:''}
  <div class="mut" style="margin-top:12px;font-size:13px">${fmt(un)} × ${n} ${extraQ(kind,id,n)}</div><div class="row" style="margin-top:4px"><span>Total <span class="price coin" style="font-size:20px">${fmt(un*n)}</span></span><span style="display:flex;gap:8px"><button class="btn sm ghost" data-q-x="1">Cancelar</button><button class="btn sm" data-q-ok="1">Comprar${n>1?' '+n:''}</button></span></div></div>`}
 function qboxClick(e){if(e.target.id==='qbox'){qbox=null;return renderQbox()}const b=e.target.closest('button');if(!b||!qbox)return;
  if(b.dataset.qAd!=null){qbox.ad=b.dataset.qAd==='1';return renderQbox()}
+ if(b.dataset.qSx!=null){qbox.sexo=b.dataset.qSx;if(qbox.sexo==='casal'&&qbox.n<2)qbox.n=Math.min(2,qbox.max);return renderQbox()}
  if(b.dataset.qN){qbox.n=clamp(qbox.n+(+b.dataset.qN),1,qbox.max);return renderQbox()}
  if(b.dataset.qSet){qbox.n=Math.min(qbox.max,+b.dataset.qSet);return renderQbox()}
  if(b.dataset.qX){qbox=null;return renderQbox()}
- if(b.dataset.qOk){const{kind,id,n,ad}=qbox;qbox=null;renderQbox();const tot=precoUn(kind,id,ad)*n;
+ if(b.dataset.qOk){const{kind,id,n,ad}=qbox,sx=qbox.sexo||'';qbox=null;renderQbox();const tot=precoUn(kind,id,ad)*n;
   if(!S.inf&&S.coins<tot)return toast('Moedas insuficientes: faltam '+fmt(tot-S.coins)+'.');
   COMPRA_AD=ad;toastMudo=n>1?1:0;let ok=0;
-  for(let i=0;i<n;i++){const np=window.NPAG||0;kind==='f'?buyFish(id):buyItem(id);if((window.NPAG||0)===np)break;ok++}
-  COMPRA_AD=false;toastMudo=0;const nome=kind==='f'?SP[id].nome:ITEM[id].nome;
-  if(n>1)toast(ok===n?n+'× '+nome+(ad?(kind==='f'?' (adultos)':' (adultas)'):'')+' por '+fmt(precoUn(kind,id,ad)*n)+' moedas. '+toastUlt:ok?'Comprou '+ok+' de '+n+'. Parou: '+toastUlt:toastUlt);
+  for(let i=0;i<n;i++){const np=window.NPAG||0;COMPRA_SEXO=sx==='casal'?(i%2?'F':'M'):sx;kind==='f'?buyFish(id):buyItem(id);if((window.NPAG||0)===np)break;ok++}
+  COMPRA_AD=false;COMPRA_SEXO='';toastMudo=0;const nome=kind==='f'?SP[id].nome:ITEM[id].nome;
+  if(n>1)toast(ok===n?n+'× '+nome+(sx==='casal'?' (casais: '+Math.ceil(n/2)+'♂ e '+Math.floor(n/2)+'♀)':sx==='M'?' (machos)':sx==='F'?' (fêmeas)':'')+(ad?(kind==='f'?' (adultos)':' (adultas)'):'')+' por '+fmt(precoUn(kind,id,ad)*n)+' moedas. '+toastUlt:ok?'Comprou '+ok+' de '+n+'. Parou: '+toastUlt:toastUlt);
   hud();save();if(!M.hidden&&$('#mt').textContent==='Loja')renderShop();if(!$('#sheet').hidden)renderSide()}}
 
 /* ---------- alimentar cobra: presa abatida ou viva ---------- */
@@ -6229,7 +6236,7 @@ const idadeAnimalTxt=sp=>sp.mat0&&typeof matTxt==='function'?'adulto em '+matTxt
 
 // em qual habitat cada item do inventário pode ser colocado
 function fitsTank(it,t){if(!it)return false;
- if(t.bio==='cobra')return it.cat==='terrario'||it.tipo==='formig'||(it.cat==='flora'&&it.bio==='terra'&&!it.lago);
+ if(t.bio==='cobra')return it.cat==='terrario'||it.tipo==='formig'||it.tipo==='comedouro'||it.tipo==='ninho'||(it.cat==='flora'&&it.bio==='terra'&&!it.lago);
  if(t.palu)return true;
  return it.cat!=='terrario'&&it.bio!=='terra'}
 
@@ -6280,6 +6287,15 @@ function arvIcon(c,it,seed){const R=srand((seed||7)+it.id.length*7),F=it.forma||
 let PRESA_VIVA=false;
 {const _af=actFeedCobra;actFeedCobra=function(t){const r=_af(t);for(const f of t.fish)if(f.comeu&&!isRept(SP[f.sp]))f.viva=PRESA_VIVA?1:0;return r}}
 const temCobraComFome=t=>t.bio==='cobra'&&t.fish.some(f=>!isRept(SP[f.sp])&&f.fome>=FOME_COME);
+
+/* Lote 12.6: na compra o jogador escolhe macho, fêmea, casal ou aleatório */
+let COMPRA_SEXO='';
+function temSexo(sp){return !!sp&&!sp.pop&&!sp.colonia&&!(sp.ovo&&sp.ovo.partenogenese)}
+function sexoQ(q){const sp=SP[q.id],o=[['','🎲 Aleatório'],['M','♂ Macho'],['F','♀ Fêmea'],['casal','⚤ Casal']].filter(x=>x[0]!=='casal'||q.max>=2);
+ return`<div class="sec" style="margin-top:10px">Sexo</div><div class="seg">${o.map(([k,n])=>`<button data-q-sx="${k}" class="${(q.sexo||'')===k?'on':''}">${n}</button>`).join('')}</div>
+ <p class="mut" style="font-size:13px;margin:6px 0 0">${q.sexo==='casal'?'Vem metade machos e metade fêmeas (1♂ + 1♀ a cada 2). Bom para reproduzir.':q.sexo==='M'?'Todos machos.':q.sexo==='F'?'Todas fêmeas.':'Sexo sorteado.'} ${eqSexo(sp)}</p>`}
+function eqSexo(sp){const ts=S.tanks.flatMap(t=>[...(t.fish||[]),...(t.terra||[])]).filter(a=>a.sp===sp.id),m=ts.filter(a=>a.sexo==='M').length,f=ts.filter(a=>a.sexo==='F').length;
+ return ts.length?`Você já tem ${m}♂ e ${f}♀ desta espécie.`:''}
 </script><script>/* ===== Lote 10: formigueiro de verdade (rainha, ovos, larvas, pupas, operárias com papéis) =====
    O jogador compra só a rainha. Ela entra no formigueiro (monte de terra com olheiros), cava a câmara real
    e põe 1 ovo a cada 5 minutos reais. Ovo → larva → pupa → operária. As operárias cavam câmaras novas
@@ -6555,7 +6571,7 @@ function tapeteIcon(c,it){const P=it.p3,R=srand(it.id.length*7+3);c.save();
 {const _ps=plantShape;plantShape=function(c,d,it,...r){if(it&&it.p3&&it.p3.m==='tapete')return tapeteIcon(c,it);return _ps(c,d,it,...r)}}
 
 /* ---------- versão do jogo e cópia na nuvem com confirmação ---------- */
-const VERSAO='Lote 12.5 (21/12/2026)';
+const VERSAO='Lote 12.6 (22/12/2026)';
 function cloudSave(force){if(!CLOUD.db||!S||!S.nome)return;const now=Date.now();if(!force&&now-CLOUD.last<30000)return;CLOUD.last=now;
  try{const p=cloudDoc().set({ts:S.ts||now,nome:S.nome,ver:VERSAO,json:JSON.stringify(S)});if(p&&p.then)p.then(()=>{CLOUD.okAt=Date.now();CLOUD.erro=0},()=>{CLOUD.erro=1});else CLOUD.okAt=now}catch(e){CLOUD.erro=1}}
 // ao abrir uma versão nova, avisa que o jogo foi atualizado e que o progresso continua
@@ -6931,6 +6947,27 @@ const PLANTAS_LUZ={lt_led:40,lt_uvb:80,lt_fs:150,lt_pro:250,l_t8:30,l_led:50,l_l
 function plantasBase(t){return Math.max(6,Math.round(t.w*t.d/260))}
 {const _mp=maxPlantas;maxPlantas=function(t){if(t.bio==='cobra'||t.palu){let m=plantasBase(t);for(const sl of['luzT','luz']){const id=t.eq&&t.eq[sl];if(id&&PLANTAS_LUZ[id])m=Math.max(m,PLANTAS_LUZ[id])}return m}return _mp(t)}}
 for(const id in PLANTAS_LUZ){const it=ITEM[id];if(it&&!/plantas no terrário/.test(it.d))it.d+=' Sustenta até '+PLANTAS_LUZ[id]+' plantas no terrário ou paludário.'}
+
+/* ===== Lote 12.6: passarinhos em qualquer paludário e em qualquer terrário ===== */
+for(const k in SP){const sp=SP[k];if(sp.tipo==='ave')sp.hab=[...new Set([...(sp.hab||[]),...Object.keys(PALU)])]}
+function prepTerraCobra(t){t.terra=t.terra||[];t.ninhos=t.ninhos||[];t.pop=Object.assign({grilo:0,isopode:0,colembolo:0,mosca:0,formiga:0,barata:0},t.pop||{});if(t.det==null)t.det=0;if(t.umid==null)t.umid=60;if(t.sementes==null)t.sementes=0;t.restos=t.restos||[];t.frutas=t.frutas||[]}
+{const _n=normalize;normalize=function(s){_n(s);for(const t of s.tanks)if(t.bio==='cobra'&&t.terra)prepTerraCobra(t);return s}}
+{const _s=soltarTerraInv;soltarTerraInv=function(t,f){const sp=SP[f.sp];if(!sp||sp.tipo!=='ave'||t.bio!=='cobra')return _s(t,f);prepTerraCobra(t);
+ if(t.terra.filter(a=>a.sp===f.sp).length>=(sp.maxN||4))return{err:1,txt:'Já tem '+sp.nome.toLowerCase()+' demais aqui ('+(sp.maxN||4)+' no máximo).'};
+ const a=f.a||makeTerra(f.sp,{idade:sp.mat*.3,sexo:f.sexo||undefined});t.terra.push(a);prog('soltar',1);addXP(6);
+ const falta=[!t.deco.some(d=>d.it==='comedouro')&&'um comedouro de sementes',!t.deco.some(d=>d.it==='ninho_ave')&&'um ninho de palha (para o casal pôr ovos)'].filter(Boolean);
+ return{txt:sp.nome+' ('+(a.sexo==='M'?'♂':'♀')+') solto em '+t.nome+'.'+(falta.length?' Coloque '+falta.join(' e ')+' (Loja › Objetos) e encha o comedouro no painel do terrário.':'')}}}
+// simulação das aves do terrário: a mesma do paludário (fome, saúde, casal, ninho), sem mexer na umidade do terrário
+{const _s=sim;sim=function(dt,off){_s(dt,off);const h=dt*GMIN/60;for(const t of S.tanks)if(t.bio==='cobra'&&t.terra&&t.terra.length){prepTerraCobra(t);const u=t.umid,p={...t.pop};simPalu(t,h,off);t.umid=u;Object.assign(t.pop,p)}}}
+function avesBox(t){if(t.bio!=='cobra')return'';const L=(t.terra||[]).filter(a=>SP[a.sp]);const com=t.deco.some(d=>d.it==='comedouro'),nin=t.deco.some(d=>d.it==='ninho_ave');
+ let h='<div class="sec">Passarinhos e bichos soltos</div><div class="box">';
+ if(!L.length)h+='<span class="mut">Nenhum. Compre um passarinho em Loja › Fauna › Terra e toque em “Soltar em '+esc(t.nome)+'” no Inventário. Ele precisa de comedouro de sementes e, para ter filhotes, de um ninho de palha (Loja › Objetos).</span>';
+ else h+=L.map(a=>{const sp=SP[a.sp];return`<div class="par"><span>${esc(sp.nome)} ${a.sexo==='M'?'♂':'♀'}${a.idade<sp.mat?' (filhote)':''}</span><b>fome ${Math.round(a.fome||0)} · saúde ${Math.round(a.saude||0)}</b></div>`}).join('');
+ if(L.length||com)h+=`<div class="par" style="margin-top:6px"><span>Comedouro</span><b>${com?Math.floor(t.sementes||0)+' porções':'não tem'}</b></div><div class="par"><span>Ninho de palha</span><b>${nin?'sim':'não tem'}</b></div>
+  <div class="acts2" style="margin-top:6px">${com?'<button class="btn sm ghost" data-pal="sementes">Repor sementes (10)</button>':''}</div>`;
+ if((t.ninhos||[]).length)h+=t.ninhos.map(n=>`<div class="par"><span>${esc(SP[n.sp].nome)}: ${esc(n.fase)}</span><b>${tReal(n.fim-S.min)}</b></div>`).join('');
+ return h+'</div>'}
+{const _fb=formigBox;formigBox=function(t){return avesBox(t)+_fb(t)}}
 </script>
 </body>
 </html>
